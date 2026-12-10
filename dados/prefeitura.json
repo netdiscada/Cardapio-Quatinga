@@ -1,0 +1,577 @@
+{
+ "atualizado_em": "2026-12-10",
+ "calendario": [
+  {
+   "data": "2026-01-01",
+   "tipo": "feriado",
+   "titulo": "Dia da Confraternização Universal e da Paz",
+   "dia_semana": "Quinta",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2026-01-02",
+   "tipo": "ponto_facultativo",
+   "titulo": "Ponto facultativo",
+   "dia_semana": "Sexta",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-01-07",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Janeiro",
+   "dia_semana": "Quarta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-01-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Janeiro",
+   "dia_semana": "Terça",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-02-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Fevereiro",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-02-16",
+   "tipo": "ponto_facultativo",
+   "titulo": "Ponto facultativo",
+   "dia_semana": "Segunda",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-02-17",
+   "tipo": "ponto_facultativo",
+   "titulo": "Carnaval",
+   "dia_semana": "Terça",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-02-18",
+   "tipo": "ponto_facultativo",
+   "titulo": "Cinzas",
+   "dia_semana": "Quarta",
+   "lei": "Ponto Facultativo até às 13h.",
+   "obs": "Até às 13h"
+  },
+  {
+   "data": "2026-02-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Fevereiro",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-03-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Março",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-03-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Março",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-04-03",
+   "tipo": "feriado",
+   "titulo": "Paixão de Cristo",
+   "dia_semana": "Sexta",
+   "lei": "Lei Municipal nº 3.433/89, com a redação dada pela Lei nº 5.816/05.",
+   "obs": ""
+  },
+  {
+   "data": "2026-04-07",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Abril",
+   "dia_semana": "Terça",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-04-17",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Abril",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-04-20",
+   "tipo": "ponto_facultativo",
+   "titulo": "Ponto facultativo",
+   "dia_semana": "Segunda",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-04-21",
+   "tipo": "feriado",
+   "titulo": "Tiradentes",
+   "dia_semana": "Terça",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2026-05-01",
+   "tipo": "feriado",
+   "titulo": "Dia do Trabalho",
+   "dia_semana": "Sexta",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2026-05-07",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Maio",
+   "dia_semana": "Quinta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-05-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Maio",
+   "dia_semana": "Quarta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-06-03",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Junho",
+   "dia_semana": "Quarta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-06-04",
+   "tipo": "feriado",
+   "titulo": "Corpus Christi",
+   "dia_semana": "Quinta",
+   "lei": "Lei Municipal nº 3.433/89, com a redação dada pela Lei nº 5.816/05.",
+   "obs": ""
+  },
+  {
+   "data": "2026-06-05",
+   "tipo": "ponto_facultativo",
+   "titulo": "Ponto facultativo",
+   "dia_semana": "Sexta",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-06-19",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Junho",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-07-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Julho",
+   "dia_semana": "Segunda",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-07-09",
+   "tipo": "feriado",
+   "titulo": "Data Magna do Estado de São Paulo",
+   "dia_semana": "Quinta",
+   "lei": "Lei Estadual nº 9.497/97.",
+   "obs": ""
+  },
+  {
+   "data": "2026-07-10",
+   "tipo": "ponto_facultativo",
+   "titulo": "Ponto facultativo",
+   "dia_semana": "Sexta",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-07-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Julho",
+   "dia_semana": "Segunda",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-07-26",
+   "tipo": "feriado",
+   "titulo": "N. S. de Sant'Ana — Padroeira da Cidade",
+   "dia_semana": "Domingo",
+   "lei": "Lei Municipal nº 3.433/89, com a redação dada pela Lei nº 5.816/05.",
+   "obs": ""
+  },
+  {
+   "data": "2026-08-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Agosto",
+   "dia_semana": "Quinta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-08-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Agosto",
+   "dia_semana": "Quinta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-08-31",
+   "tipo": "ponto_facultativo",
+   "titulo": "Ponto facultativo",
+   "dia_semana": "Segunda",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-09-01",
+   "tipo": "feriado",
+   "titulo": "Aniversário da Cidade",
+   "dia_semana": "Terça",
+   "lei": "Lei Municipal nº 3.433/89, com a redação dada pela Lei nº 5.816/05.",
+   "obs": ""
+  },
+  {
+   "data": "2026-09-04",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Setembro",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-09-07",
+   "tipo": "feriado",
+   "titulo": "Independência do Brasil",
+   "dia_semana": "Segunda",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2026-09-18",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Setembro",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-10-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Outubro",
+   "dia_semana": "Terça",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-10-12",
+   "tipo": "feriado",
+   "titulo": "Nossa Senhora Aparecida",
+   "dia_semana": "Segunda",
+   "lei": "Lei Federal nº 6.802/80.",
+   "obs": ""
+  },
+  {
+   "data": "2026-10-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Outubro",
+   "dia_semana": "Terça",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-10-30",
+   "tipo": "feriado",
+   "titulo": "Dia do Servidor Público",
+   "dia_semana": "Sexta",
+   "lei": "Lei Complementar nº 82/11.",
+   "obs": ""
+  },
+  {
+   "data": "2026-11-02",
+   "tipo": "feriado",
+   "titulo": "Finados",
+   "dia_semana": "Segunda",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2026-11-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Novembro",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-11-13",
+   "tipo": "decimo_terceiro",
+   "titulo": "Novembro (1ª parcela do 13º salário)",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": "1ª parcela do 13º salário"
+  },
+  {
+   "data": "2026-11-15",
+   "tipo": "feriado",
+   "titulo": "Proclamação da República",
+   "dia_semana": "Domingo",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2026-11-19",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Novembro",
+   "dia_semana": "Quinta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-11-20",
+   "tipo": "feriado",
+   "titulo": "Consciência Negra",
+   "dia_semana": "Sexta",
+   "lei": "Lei Municipal nº 3.433/89, com a redação dada pela Lei nº 7.748/21.",
+   "obs": ""
+  },
+  {
+   "data": "2026-12-04",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Dezembro",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-12-11",
+   "tipo": "decimo_terceiro",
+   "titulo": "Dezembro (2ª parcela do 13º salário)",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": "2ª parcela do 13º salário"
+  },
+  {
+   "data": "2026-12-18",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Dezembro",
+   "dia_semana": "Sexta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2026-12-24",
+   "tipo": "ponto_facultativo",
+   "titulo": "Véspera de Natal",
+   "dia_semana": "Quinta",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2026-12-25",
+   "tipo": "feriado",
+   "titulo": "Natal",
+   "dia_semana": "Sexta",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2026-12-31",
+   "tipo": "ponto_facultativo",
+   "titulo": "Véspera de Ano Novo",
+   "dia_semana": "Quinta",
+   "lei": "Ponto Facultativo.",
+   "obs": ""
+  },
+  {
+   "data": "2027-01-01",
+   "tipo": "feriado",
+   "titulo": "Dia da Confraternização Universal e da Paz",
+   "dia_semana": "Sexta",
+   "lei": "Lei Federal nº 662/49, com a redação dada pela Lei nº 10.607/02.",
+   "obs": ""
+  },
+  {
+   "data": "2027-01-07",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Janeiro (2027)",
+   "dia_semana": "Quinta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": "Referente a janeiro/2027"
+  },
+  {
+   "data": "2027-01-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Janeiro (2027)",
+   "dia_semana": "Quarta",
+   "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  }
+ ],
+ "links": [
+  {
+   "id": 29,
+   "titulo": "SEI Cidades",
+   "url": "https://cidades.sei.sp.gov.br/rasaopaulo/sip/login.php?sigla_orgao_sistema=RASAOPAULO&sigla_sistema=SEI&infra_url=L3Jhc2FvcGF1bG8vc2VpL2luaWNpYWxpemFyLnBocA==",
+   "ordem": 0
+  },
+  {
+   "id": 30,
+   "titulo": "ArquivoDOC",
+   "url": "https://arquivodoc.mogidascruzes.sp.gov.br/",
+   "ordem": 0
+  },
+  {
+   "id": 33,
+   "titulo": "Manual do Usuário - Recadastramento no Portal do Servidor",
+   "url": "https://euservidor.mogidascruzes.sp.gov.br/media/links/manuais/33_7c324f2b774141a9af289c32f50bb204.pdf",
+   "ordem": 0
+  },
+  {
+   "id": 1,
+   "titulo": "Requerimentos",
+   "url": "https://mogidascruzes.izeus.com.br/ponto",
+   "ordem": 1
+  },
+  {
+   "id": 2,
+   "titulo": "Demonstrativo de Pagamento",
+   "url": "https://servicossmar.mogidascruzes.sp.gov.br/portalcidadao/#!/login",
+   "ordem": 2
+  },
+  {
+   "id": 5,
+   "titulo": "Protocolo Geral Interno",
+   "url": "https://servicossmar.mogidascruzes.sp.gov.br/",
+   "ordem": 5
+  },
+  {
+   "id": 6,
+   "titulo": "Protocolo de RH",
+   "url": "https://portalrh.mogidascruzes.sp.gov.br",
+   "ordem": 6
+  },
+  {
+   "id": 7,
+   "titulo": "Intranet",
+   "url": "https://online.mogidascruzes.sp.gov.br/intranet/",
+   "ordem": 7
+  },
+  {
+   "id": 8,
+   "titulo": "Agendamento de Férias",
+   "url": "https://servicossmar.mogidascruzes.sp.gov.br/portalcidadao/#!/login",
+   "ordem": 8
+  },
+  {
+   "id": 9,
+   "titulo": "Cursos de Capacitação para Servidores",
+   "url": "http://eggead.mogidascruzes.sp.gov.br/",
+   "ordem": 9
+  },
+  {
+   "id": 10,
+   "titulo": "SEI Cidades: Manual do Usuário",
+   "url": "https://www.sei.cidades.sp.gov.br/seicidades",
+   "ordem": 10
+  },
+  {
+   "id": 11,
+   "titulo": "Webmail",
+   "url": "https://www.mogidascruzes.sp.gov.br/webmail/index.php",
+   "ordem": 11
+  },
+  {
+   "id": 15,
+   "titulo": "Informatização da Rede de Serviços de Assistência Social",
+   "url": "http://www.irsas.pmmc.com.br:9080",
+   "ordem": 15
+  },
+  {
+   "id": 16,
+   "titulo": "Gestão de Materiais e Patrimônios",
+   "url": "http://materiais.mogidascruzes.sp.gov.br/",
+   "ordem": 16
+  },
+  {
+   "id": 17,
+   "titulo": "Visor de Informações para o Sistema Único de Assistência Social",
+   "url": "http://semas.mogidascruzes.sp.gov.br",
+   "ordem": 17
+  },
+  {
+   "id": 19,
+   "titulo": "Avaliações de Desempenho",
+   "url": "https://portalrh.mogidascruzes.sp.gov.br",
+   "ordem": 19
+  },
+  {
+   "id": 20,
+   "titulo": "Eleições CIPA 2025-2027",
+   "url": "https://online.mogidascruzes.sp.gov.br/sis/eleicoescipapmmc2025/index.php",
+   "ordem": 20
+  },
+  {
+   "id": 22,
+   "titulo": "Colab Gov",
+   "url": "https://www.mogidascruzes.sp.gov.br/pagina/ouvidoria-geral/formulario-web",
+   "ordem": 100
+  },
+  {
+   "id": 28,
+   "titulo": "CGI - Centro de Gestão Integrada",
+   "url": "https://cgi.mogidascruzes.sp.gov.br",
+   "ordem": 100
+  },
+  {
+   "id": 23,
+   "titulo": "Sirius Tecnologia",
+   "url": "https://tecnologia.mogidascruzes.sp.gov.br/",
+   "ordem": 101
+  },
+  {
+   "id": 24,
+   "titulo": "Smar RH",
+   "url": "https://servicossmar.mogidascruzes.sp.gov.br/",
+   "ordem": 102
+  },
+  {
+   "id": 25,
+   "titulo": "iZeus",
+   "url": "https://mogidascruzes.izeus.com.br/ponto",
+   "ordem": 103
+  },
+  {
+   "id": 26,
+   "titulo": "Portal do Servidor (legado)",
+   "url": "https://www.mogidascruzes.sp.gov.br/servidor",
+   "ordem": 104
+  }
+ ]
+}

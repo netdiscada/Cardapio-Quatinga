@@ -1,274 +1,197 @@
 // Cardapio Quatinga v3.2 - userhelp.js
-// Abas do funcionario: Feriados, Pagamento (com consulta RGF), Ponto.
-// Dados embutidos do calendario administrativo e escala de pagamento de Mogi das Cruzes (2026).
+// Abas do funcionario: Feriados e Pagamento (com consulta RGF). A aba Links fica em links.js.
+// Calendario e escala de pagamento vem de PrefeituraDados (prefeituraDados.js), de todos os anos publicados.
 
 (function (global) {
-  // ===== Feriados e pontos facultativos 2026 (prefeitura de Mogi das Cruzes) =====
-  // 'data' usa o ano implicito 2026; o ultimo item e 01/01/2027.
-  const HOLIDAYS_2026 = [
-    { data: '01/01', evento: 'Dia da Confraternização Universal e da Paz', dia: 'Quinta' },
-    { data: '02/01', evento: 'Facultativo', dia: 'Sexta' },
-    { data: '16/02', evento: 'Facultativo', dia: 'Segunda' },
-    { data: '17/02', evento: 'Carnaval', dia: 'Terça' },
-    { data: '18/02', evento: 'Cinzas (Ponto Facultativo até 13h)', dia: 'Quarta' },
-    { data: '03/04', evento: 'Paixão de Cristo', dia: 'Sexta' },
-    { data: '20/04', evento: 'Facultativo', dia: 'Segunda' },
-    { data: '21/04', evento: 'Tiradentes', dia: 'Terça' },
-    { data: '01/05', evento: 'Dia do Trabalho', dia: 'Sexta' },
-    { data: '04/06', evento: 'Corpus Christi', dia: 'Quinta' },
-    { data: '05/06', evento: 'Facultativo', dia: 'Sexta' },
-    { data: '09/07', evento: 'Data Magna do Estado de São Paulo', dia: 'Quinta' },
-    { data: '10/07', evento: 'Facultativo', dia: 'Sexta' },
-    { data: '26/07', evento: 'N. S. de Sant\'Ana - Padroeira da Cidade', dia: 'Domingo' },
-    { data: '31/08', evento: 'Facultativo', dia: 'Segunda' },
-    { data: '01/09', evento: 'Aniversário da Cidade', dia: 'Terça' },
-    { data: '07/09', evento: 'Independência', dia: 'Segunda' },
-    { data: '12/10', evento: 'Nossa Senhora Aparecida', dia: 'Segunda' },
-    { data: '30/10', evento: 'Dia do Servidor Público', dia: 'Sexta' },
-    { data: '02/11', evento: 'Finados', dia: 'Segunda' },
-    { data: '15/11', evento: 'Proclamação da República', dia: 'Domingo' },
-    { data: '20/11', evento: 'Consciência Negra', dia: 'Sexta' },
-    { data: '24/12', evento: 'Véspera de Natal', dia: 'Quinta' },
-    { data: '25/12', evento: 'Natal', dia: 'Sexta' },
-    { data: '31/12', evento: 'Véspera de Ano Novo', dia: 'Quinta' },
-    { data: '01/01/2027', evento: 'Dia da Confraternização Universal e da Paz', dia: 'Sexta' }
-  ];
-
-  // ===== Escala de pagamento 2026 (dia do pagamento e do adiantamento) =====
-  const PAYMENT_2026 = [
-    { mes: 'Janeiro', pag: 7, adi: 20 },
-    { mes: 'Fevereiro', pag: 6, adi: 20 },
-    { mes: 'Março', pag: 6, adi: 20 },
-    { mes: 'Abril', pag: 7, adi: 17 },
-    { mes: 'Maio', pag: 7, adi: 20 },
-    { mes: 'Junho', pag: 3, adi: 19 },
-    { mes: 'Julho', pag: 6, adi: 20 },
-    { mes: 'Agosto', pag: 6, adi: 20 },
-    { mes: 'Setembro', pag: 4, adi: 18 },
-    { mes: 'Outubro', pag: 6, adi: 20 },
-    { mes: 'Novembro', pag: 6, adi: 19, decimo: 13 }, // 1ª parcela 13º (oficial: 13/11)
-    { mes: 'Dezembro', pag: 4, adi: 18, decimo: 11 }  // 2ª parcela 13º (oficial: 11/12)
-  ];
-
+  const PD = global.PrefeituraDados;
+  const esc = PD.escapar;
   const MES_ABREV = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const p2 = (n) => String(n).padStart(2, '0');
+  const diaMes = (d) => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`;
+  const hojeZerado = () => { const h = new Date(); h.setHours(0, 0, 0, 0); return h; };
+  const faltam = (d) => { const n = Math.round((d - hojeZerado()) / 86400000); return n === 0 ? 'É hoje!' : n === 1 ? 'É amanhã!' : `Faltam ${n} dias`; };
+  const facultativo = (e) => e.tipo === 'ponto_facultativo';
+  const nomeEvento = (e) => (e.obs ? `${e.titulo} (${e.obs})` : e.titulo);
+
+  // Anos que têm alguma data publicada (o atual sempre aparece)
+  function anos() {
+    const lista = new Set([new Date().getFullYear()]);
+    [...PD.feriados(), ...PD.pagamentos()].forEach((e) => lista.add(Number(e.data.slice(0, 4))));
+    return [...lista].filter((a) => a >= new Date().getFullYear()).sort();
+  }
+  const seletorAnos = (ano) => (anos().length < 2 ? '' : `<div class="year-tabs">${anos().map((a) => `<button type="button" data-ano="${a}" class="${a === ano ? 'on' : ''}">${a}</button>`).join('')}</div>`);
+  const aviso = (titulo) => `<div class="pub-aviso"><strong>${titulo}</strong><span>A prefeitura ainda não publicou o restante. Aparece aqui sozinho quando sair.</span></div>`;
+  const rodape = () => {
+    const quando = PD.atualizadoEm().split('-').reverse().join('/');
+    return `<p class="text-[10px] text-gray-400 dark:text-gray-500 mt-3 text-right">fonte: prefeitura de Mogi das Cruzes${quando ? ' · atualizado em ' + quando : ''}</p>`;
+  };
 
   // ===== Render: Feriados =====
+  // Mês mostrado no calendário (null = o mês atual)
+  let vista = null;
+  let mostrarPassados = false;
+
+  function renderCalendar(mes, ano) {
+    const hoje = hojeZerado();
+    const porDia = {};
+    PD.feriados().forEach((f) => { (porDia[f.data] = porDia[f.data] || []).push(f); });
+    const seta = (id, label, d) => `<button type="button" id="${id}" class="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors" aria-label="${label}">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${d}"></path></svg></button>`;
+    let html = `<div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-4 mb-4 border border-gray-100 dark:border-zinc-800">
+      <div class="flex items-center justify-between mb-4">
+        ${seta('cal-prev', 'Mês anterior', 'M15 19l-7-7 7-7')}
+        <h3 class="font-bold text-lg text-gray-800 dark:text-gray-100 text-center flex-1">${MESES[mes]} de ${ano}</h3>
+        ${seta('cal-next', 'Próximo mês', 'M9 5l7 7-7 7')}
+      </div>
+      <div class="grid grid-cols-7 gap-1 mb-1">${DIAS_CURTOS.map((d) => `<div class="text-center text-xs font-bold text-gray-500 dark:text-gray-400 py-1">${d}</div>`).join('')}</div>
+      <div class="grid grid-cols-7 gap-1" id="calendar-grid">`;
+    for (let i = 0; i < new Date(ano, mes, 1).getDay(); i++) html += '<div class="aspect-square"></div>';
+    const diasNoMes = new Date(ano, mes + 1, 0).getDate();
+    for (let dia = 1; dia <= diasNoMes; dia++) {
+      const feriados = porDia[`${ano}-${p2(mes + 1)}-${p2(dia)}`] || [];
+      let classes = 'aspect-square flex flex-col items-center justify-center text-sm rounded-lg transition-all';
+      if (+new Date(ano, mes, dia) === +hoje) {
+        classes += ' bg-blue-500 text-white font-bold shadow-lg ring-2 ring-blue-400';
+      } else if (feriados.length) {
+        classes += feriados.some(facultativo)
+          ? ' bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 font-bold border-2 border-amber-300 dark:border-amber-700'
+          : ' bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 font-bold border-2 border-red-300 dark:border-red-700';
+      } else {
+        classes += ' text-gray-800 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-zinc-800';
+      }
+      const dica = feriados.length ? ` title="${esc(feriados.map(nomeEvento).join(', '))}"` : '';
+      html += `<div class="${classes}"${dica} data-dia="${dia}">${dia}</div>`;
+    }
+    return html + '</div></div>';
+  }
+
+  function renderList(ano) {
+    const hoje = hojeZerado();
+    const proximo = PD.feriados().find((f) => PD.data(f.data) >= hoje);
+    const lista = PD.feriados().filter((f) => f.data.startsWith(String(ano)));
+    let html = '';
+    if (proximo && Number(proximo.data.slice(0, 4)) >= ano) {
+      const d = PD.data(proximo.data);
+      html += `<div class="feature-card">
+        <span class="feature-kicker">Próximo feriado ou ponto facultativo</span>
+        <span class="feature-title">${esc(proximo.titulo)}</span>
+        <span class="feature-text">${esc(proximo.dia_semana)}, ${diaMes(d)}${d.getFullYear() !== hoje.getFullYear() ? '/' + d.getFullYear() : ''}</span>
+        <span class="feature-chip">${faltam(d)}</span>
+      </div>`;
+    }
+    lista.forEach((f) => {
+      const d = PD.data(f.data);
+      const eProximo = f === proximo;
+      const destaque = eProximo ? ' ring-2 ring-blue-400 bg-blue-50 dark:bg-blue-900/20' : (d < hoje ? ' opacity-50 past-holiday' : '');
+      const detalhe = `${facultativo(f) ? 'Ponto facultativo' : 'Feriado'}${f.obs ? ' · ' + esc(f.obs) : ''}${f.lei ? ' · toque para ver a lei' : ''}`;
+      html += `<details class="holiday-item rounded-lg border border-gray-100 dark:border-zinc-800${destaque}">
+        <summary class="flex items-center justify-between gap-2 p-2">
+          <div class="min-w-0"><p class="font-bold text-sm text-gray-800 dark:text-gray-100">${esc(f.titulo)}${eProximo ? '<span class="ml-1 text-[10px] font-bold text-blue-600 dark:text-blue-400">PRÓXIMO</span>' : ''}</p><p class="text-[10px] text-gray-400">${detalhe}</p></div>
+          <div class="text-right whitespace-nowrap"><p class="text-sm font-bold ${facultativo(f) ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}">${diaMes(d)}</p><p class="text-[10px] text-gray-400">${esc(f.dia_semana)}</p></div>
+        </summary>
+        ${f.lei ? `<p class="holiday-law">${esc(f.lei)}</p>` : ''}
+      </details>`;
+    });
+    return html;
+  }
+
   function renderUserHolidays() {
     const listEl = document.getElementById('user-holidays-list');
     if (!listEl) return;
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    const anoAtual = hoje.getFullYear();
-    
-    // Prepara mapa de feriados por data para lookup rápido
-    const feriadosMap = {};
-    HOLIDAYS_2026.forEach(f => {
-      const parts = f.data.split('/');
-      const ano = parseInt(parts[2] || anoAtual, 10);
-      const mes = parseInt(parts[1], 10) - 1;
-      const dia = parseInt(parts[0], 10);
-      const key = `${ano}-${mes}-${dia}`;
-      if (!feriadosMap[key]) feriadosMap[key] = [];
-      feriadosMap[key].push(f);
-    });
-
-    // Estado do calendário (mês atual sendo visualizado)
-    let currentMonth = hoje.getMonth();
-    let currentYear = hoje.getFullYear();
-
-    function getMonthName(mes) {
-      return ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][mes];
-    }
-
-    function getDayNames() {
-      return ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-    }
-
-    function renderCalendar(mes, ano) {
-      const primeiroDia = new Date(ano, mes, 1);
-      const ultimoDia = new Date(ano, mes + 1, 0);
-      const diasNoMes = ultimoDia.getDate();
-      const diaSemanaInicio = primeiroDia.getDay(); // 0 = Dom
-      const diaAtual = hoje.getDate();
-      const mesAtual = hoje.getMonth();
-      const anoAtual = hoje.getFullYear();
-
-      let html = `
-        <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-4 mb-4 border border-gray-100 dark:border-zinc-800">
-          <!-- Header do calendário com navegação -->
-          <div class="flex items-center justify-between mb-4">
-            <button id="cal-prev" class="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors" aria-label="Mês anterior">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-            </button>
-            <h3 class="font-bold text-lg text-gray-800 dark:text-gray-100 text-center flex-1">${getMonthName(mes)} de ${ano}</h3>
-            <button id="cal-next" class="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors" aria-label="Próximo mês">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-            </button>
-          </div>
-          
-          <!-- Dias da semana -->
-          <div class="grid grid-cols-7 gap-1 mb-1">
-            ${getDayNames().map(d => `<div class="text-center text-xs font-bold text-gray-500 dark:text-gray-400 py-1">${d}</div>`).join('')}
-          </div>
-          
-          <!-- Grid dos dias -->
-          <div class="grid grid-cols-7 gap-1" id="calendar-grid">`;
-
-      // Dias vazios antes do primeiro dia do mês
-      for (let i = 0; i < diaSemanaInicio; i++) {
-        html += '<div class="aspect-square"></div>';
-      }
-
-      // Dias do mês
-      for (let dia = 1; dia <= diasNoMes; dia++) {
-        const key = `${ano}-${mes}-${dia}`;
-        const feriados = feriadosMap[key] || [];
-        const isHoje = (dia === diaAtual && mes === mesAtual && ano === anoAtual);
-        const isFeriado = feriados.length > 0;
-        const isFacultativo = feriados.some(f => /facultativo/i.test(f.evento));
-        
-        let classes = 'aspect-square flex flex-col items-center justify-center text-sm rounded-lg transition-all';
-        if (isHoje) {
-          classes += ' bg-blue-500 text-white font-bold shadow-lg ring-2 ring-blue-400';
-        } else if (isFeriado) {
-          classes += isFacultativo 
-            ? ' bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 font-bold border-2 border-amber-300 dark:border-amber-700'
-            : ' bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 font-bold border-2 border-red-300 dark:border-red-700';
-        } else {
-          classes += ' text-gray-800 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-zinc-800';
-        }
-
-        let tooltip = '';
-        if (isFeriado) {
-          tooltip = `title="${feriados.map(f => f.evento).join(', ')}"`;
-        }
-
-        html += `<div class="${classes}" ${tooltip} data-dia="${dia}">${dia}</div>`;
-      }
-
-      html += '</div></div>';
-      return html;
-    }
-
-    function renderList() {
-      let proximoIdx = -1;
-      let html = '';
-      HOLIDAYS_2026.forEach((f, i) => {
-        const parts = f.data.split('/');
-        const d = new Date(parseInt(parts[2] || anoAtual, 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
-        const passou = d < hoje;
-        if (!passou && proximoIdx === -1) proximoIdx = i;
-        const destaque = i === proximoIdx ? ' ring-2 ring-blue-400 bg-blue-50 dark:bg-blue-900/20' : (passou ? ' opacity-50 past-holiday' : '');
-        const badge = i === proximoIdx ? '<span class="ml-1 text-[10px] font-bold text-blue-600 dark:text-blue-400">PRÓXIMO</span>' : '';
-        const facilito = /facultativo/i.test(f.evento) || /Facultativo/.test(f.evento);
-        html += `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-gray-100 dark:border-zinc-800${destaque}">
-          <div class="min-w-0"><p class="font-bold text-sm text-gray-800 dark:text-gray-100 truncate">${f.evento}${badge}</p></div>
-          <div class="text-right whitespace-nowrap"><p class="text-sm font-bold ${facilito ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}">${f.data}</p><p class="text-[10px] text-gray-400">${f.dia}</p></div>
-        </div>`;
-      });
-      if (proximoIdx >= 0) {
-        const f = HOLIDAYS_2026[proximoIdx];
-        const parts = f.data.split('/');
-        const d = new Date(parseInt(parts[2] || anoAtual, 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
-        const dias = Math.ceil((d - hoje) / 86400000);
-        html = `<div class="feature-card">
-          <span class="feature-kicker">Próximo feriado ou ponto facultativo</span>
-          <span class="feature-title">${f.evento}</span>
-          <span class="feature-text">${f.dia}, ${f.data}</span>
-          <span class="feature-chip">${dias === 0 ? 'É hoje!' : dias === 1 ? 'É amanhã!' : `Faltam ${dias} dias`}</span>
-        </div>` + html;
-      }
-      return html;
-    }
-
-    // Render inicial
+    const hoje = hojeZerado();
+    if (!vista) vista = { mes: hoje.getMonth(), ano: hoje.getFullYear() };
+    const lista = PD.feriados().filter((f) => f.data.startsWith(String(vista.ano)));
+    const temPassado = lista.some((f) => PD.data(f.data) < hoje);
     listEl.innerHTML = `
-      <div id="calendar-container">${renderCalendar(currentMonth, currentYear)}</div>
+      ${seletorAnos(vista.ano)}
+      <div id="calendar-container">${renderCalendar(vista.mes, vista.ano)}</div>
       <div class="border-t border-gray-200 dark:border-zinc-800 pt-4">
-        <h3 class="font-bold text-gray-800 dark:text-gray-100 mb-3 text-sm">Lista de feriados</h3>
-        <div id="holidays-list" class="space-y-1.5 hide-past">${renderList()}</div>
-        <button type="button" id="toggle-past-holidays" class="btn-ghost w-full mt-3" onclick="const l=document.getElementById('holidays-list');l.classList.toggle('hide-past');this.textContent=l.classList.contains('hide-past')?'Mostrar feriados que já passaram':'Esconder feriados que já passaram'">Mostrar feriados que já passaram</button>
+        <h3 class="font-bold text-gray-800 dark:text-gray-100 mb-3 text-sm">Lista de feriados de ${vista.ano}</h3>
+        <div id="holidays-list" class="space-y-1.5${mostrarPassados ? '' : ' hide-past'}">${renderList(vista.ano)}</div>
+        ${vista.ano > hoje.getFullYear() && lista.length < 10 ? aviso(`Calendário de ${vista.ano} incompleto`) : ''}
+        ${temPassado ? `<button type="button" id="toggle-past-holidays" class="btn-ghost w-full mt-3">${mostrarPassados ? 'Esconder' : 'Mostrar'} feriados que já passaram</button>` : ''}
       </div>
-      <p class="text-[10px] text-gray-400 dark:text-gray-500 mt-3 text-right">fonte: prefeitura de Mogi das Cruzes</p>
-    `;
+      ${rodape()}`;
 
-    // Event delegation no container que NÃO é recriado
+    // Um listener só: a lista é redesenhada quando chegam dados novos
+    if (listEl.dataset.ligado) return;
+    listEl.dataset.ligado = '1';
     listEl.addEventListener('click', (e) => {
-      const prevBtn = e.target.closest('#cal-prev');
-      const nextBtn = e.target.closest('#cal-next');
-      if (prevBtn) {
-        currentMonth--;
-        if (currentMonth < 0) { currentMonth = 11; currentYear--; }
-        document.getElementById('calendar-container').innerHTML = renderCalendar(currentMonth, currentYear);
-      } else if (nextBtn) {
-        currentMonth++;
-        if (currentMonth > 11) { currentMonth = 0; currentYear++; }
-        document.getElementById('calendar-container').innerHTML = renderCalendar(currentMonth, currentYear);
+      const ano = e.target.closest('[data-ano]');
+      const seta = e.target.closest('#cal-prev, #cal-next');
+      if (ano) {
+        const a = Number(ano.dataset.ano);
+        vista = { ano: a, mes: a === new Date().getFullYear() ? new Date().getMonth() : 0 };
+      } else if (seta) {
+        const d = new Date(vista.ano, vista.mes + (seta.id === 'cal-prev' ? -1 : 1), 1);
+        vista = { mes: d.getMonth(), ano: d.getFullYear() };
+      } else if (e.target.closest('#toggle-past-holidays')) {
+        mostrarPassados = !mostrarPassados;
+      } else {
+        return;
       }
+      renderUserHolidays();
     });
   }
 
   // ===== Render: Pagamento =====
+  const CLASSE_PAG = { pagamento: 'pay', adiantamento: 'adv', decimo_terceiro: 'bonus' };
+  const COR_PAG = { pagamento: 'green', adiantamento: 'blue', decimo_terceiro: 'amber' };
+  let anoPag = null;
+  let mostrarMeses = false;
+
+  function rotuloPagamento(e) {
+    if (e.tipo === 'pagamento') return 'Pagamento';
+    if (e.tipo === 'adiantamento') return 'Adiantamento';
+    return Number(e.data.slice(5, 7)) === 11 ? '1ª parcela 13º' : '2ª parcela 13º';
+  }
+
   function renderUserPayment() {
     const tableEl = document.getElementById('user-payment-table');
     const nextEl = document.getElementById('user-next-payment');
     if (!tableEl) return;
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const hoje = hojeZerado();
+    if (!anoPag) anoPag = hoje.getFullYear();
     // Um cartão por mês: próximos primeiro; os que já passaram ficam atrás de um botão.
     // Cada data tem nome (Pagamento, Adiantamento, 13º) para não misturar.
-    const fmt = (d) => String(d).padStart(2, '0');
-    const row = (label, dia, mesIdx, cls) => {
-      const data = new Date(2026, mesIdx, dia);
-      const passou = data < hoje;
-      return `<div class="pay-item ${cls}${passou ? ' done' : ''}"><span>${label}</span><strong>${fmt(dia)}/${fmt(mesIdx + 1)}</strong></div>`;
-    };
-    const cards = PAYMENT_2026.map((p, i) => {
-      const ultimo = Math.max(p.pag, p.adi, p.decimo || 0);
-      const passou = new Date(2026, i, ultimo) < hoje;
-      const atual = hoje.getMonth() === i && hoje.getFullYear() === 2026;
-      const itens = [row('Pagamento', p.pag, i, 'pay'), row('Adiantamento', p.adi, i, 'adv')];
-      if (p.decimo) itens.push(row(i === 10 ? '13º salário · 1ª parcela' : '13º salário · 2ª parcela', p.decimo, i, 'bonus'));
-      return `<div class="pay-month${passou ? ' past-month' : ''}${atual ? ' current' : ''}"><div class="pay-month-name">${p.mes}${atual ? ' <span>este mês</span>' : ''}</div><div class="pay-items">${itens.join('')}</div></div>`;
+    const doAno = PD.pagamentos().filter((e) => e.data.startsWith(String(anoPag)));
+    const meses = [...new Set(doAno.map((e) => Number(e.data.slice(5, 7)) - 1))];
+    const ordem = { pagamento: 0, adiantamento: 1, decimo_terceiro: 2 };
+    const cards = meses.map((m) => {
+      const itens = doAno.filter((e) => Number(e.data.slice(5, 7)) - 1 === m).sort((a, b) => ordem[a.tipo] - ordem[b.tipo]);
+      const passou = itens.every((e) => PD.data(e.data) < hoje);
+      const atual = hoje.getMonth() === m && hoje.getFullYear() === anoPag;
+      const linhas = itens.map((e) => `<div class="pay-item ${CLASSE_PAG[e.tipo]}${PD.data(e.data) < hoje ? ' done' : ''}"><span>${e.tipo === 'decimo_terceiro' ? '13º salário · ' + rotuloPagamento(e).replace(' 13º', '') : rotuloPagamento(e)}</span><strong>${diaMes(PD.data(e.data))}</strong></div>`);
+      return `<div class="pay-month${passou ? ' past-month' : ''}${atual ? ' current' : ''}"><div class="pay-month-name">${MESES[m]}${atual ? ' <span>este mês</span>' : ''}</div><div class="pay-items">${linhas.join('')}</div></div>`;
     });
-    let html = `<div id="pay-months" class="pay-months hide-past">${cards.join('')}</div>
-      <button type="button" class="btn-ghost w-full mt-3" onclick="const l=document.getElementById('pay-months');l.classList.toggle('hide-past');this.textContent=l.classList.contains('hide-past')?'Mostrar meses que já passaram':'Esconder meses que já passaram'">Mostrar meses que já passaram</button>`;
-    tableEl.innerHTML = html;
-    // Cartao do proximo evento (pagamento, adiantamento ou 13º)
-    const allEvents = [];
-    PAYMENT_2026.forEach((p, i) => {
-      allEvents.push({ tipo: 'pagamento', label: 'Pagamento', data: new Date(2026, i, p.pag), cor: 'green' });
-      allEvents.push({ tipo: 'adiantamento', label: 'Adiantamento', data: new Date(2026, i, p.adi), cor: 'blue' });
-      if (p.decimo) {
-        const isPrimeira = i === 10;
-        allEvents.push({ 
-          tipo: 'decimo', 
-          label: isPrimeira ? '1ª parcela 13º' : '2ª parcela 13º', 
-          data: new Date(2026, i, p.decimo), 
-          cor: 'amber' 
-        });
-      }
-    });
-    const futuros = allEvents.filter(e => e.data >= hoje).sort((a, b) => a.data - b.data);
-    const proximoEvento = futuros[0];
-    
-    if (nextEl && proximoEvento) {
-      const dias = Math.ceil((proximoEvento.data - hoje) / 86400000);
-      const corClasses = {
-        green: 'text-green-600 dark:text-green-400',
-        blue: 'text-blue-600 dark:text-blue-400',
-        amber: 'text-amber-600 dark:text-amber-400'
-      };
-      const bgClasses = {
-        green: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-900/50',
-        blue: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-900/50',
-        amber: 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-900/50'
-      };
-      const c = corClasses[proximoEvento.cor] || corClasses.green;
-      const bg = bgClasses[proximoEvento.cor] || bgClasses.green;
-      nextEl.innerHTML = `<span class="feature-kicker">Próximo ${proximoEvento.label.toLowerCase()}</span>
-        <span class="feature-title">Dia ${String(proximoEvento.data.getDate()).padStart(2, '0')}/${MES_ABREV[proximoEvento.data.getMonth()]}</span>
-        <span class="feature-chip">${dias === 0 ? 'É hoje!' : dias === 1 ? 'É amanhã!' : `Faltam ${dias} dias`}</span>`;
-      nextEl.className = 'feature-card';
+    const temPassado = doAno.some((e) => PD.data(e.data) < hoje);
+    tableEl.innerHTML = `${seletorAnos(anoPag)}
+      <div id="pay-months" class="pay-months${mostrarMeses ? '' : ' hide-past'}">${cards.join('')}</div>
+      ${anoPag > hoje.getFullYear() && meses.length < 12 ? aviso(meses.length ? `Escala de ${anoPag}: só ${meses.map((m) => MESES[m].toLowerCase()).join(', ')}` : `Escala de ${anoPag} ainda não publicada`) : ''}
+      ${temPassado ? `<button type="button" id="toggle-past-months" class="btn-ghost w-full mt-3">${mostrarMeses ? 'Esconder' : 'Mostrar'} meses que já passaram</button>` : ''}`;
+    if (!tableEl.dataset.ligado) {
+      tableEl.dataset.ligado = '1';
+      tableEl.addEventListener('click', (e) => {
+        const ano = e.target.closest('[data-ano]');
+        if (ano) anoPag = Number(ano.dataset.ano);
+        else if (e.target.closest('#toggle-past-months')) mostrarMeses = !mostrarMeses;
+        else return;
+        renderUserPayment();
+      });
     }
+
+    // Cartao do proximo evento (pagamento, adiantamento ou 13º), mesmo que seja no ano seguinte
+    const proximo = PD.pagamentos().find((e) => PD.data(e.data) >= hoje);
+    if (!nextEl) return;
+    if (!proximo) { nextEl.className = 'hidden'; nextEl.innerHTML = ''; return; }
+    const d = PD.data(proximo.data);
+    nextEl.innerHTML = `<span class="feature-kicker">${proximo.tipo === 'decimo_terceiro' ? 'Próxima' : 'Próximo'} ${rotuloPagamento(proximo).toLowerCase()}</span>
+      <span class="feature-title">Dia ${p2(d.getDate())}/${MES_ABREV[d.getMonth()]}${d.getFullYear() !== hoje.getFullYear() ? ' de ' + d.getFullYear() : ''}</span>
+      <span class="feature-chip">${faltam(d)}</span>`;
+    nextEl.className = 'feature-card';
+    nextEl.dataset.cor = COR_PAG[proximo.tipo];
   }
 
   // ===== Abas do funcionario =====
@@ -761,56 +684,40 @@
   // ===== Consulta de feriado por data (para uso do admin e outros módulos) =====
   function isHolidayDate(date) {
     if (!(date instanceof Date) || isNaN(date.getTime())) return null;
-    const d = date.getDate();
-    const m = date.getMonth() + 1;
-    const y = date.getFullYear();
-
-    for (const f of HOLIDAYS_2026) {
-      const parts = f.data.split('/');
-      const fDia = parseInt(parts[0], 10);
-      const fMes = parseInt(parts[1], 10);
-      // Datas sem ano na tabela são de 2026 (não valem para outros anos)
-      const fAno = parts.length > 2 && parts[2] ? parseInt(parts[2], 10) : 2026;
-
-      if (fDia === d && fMes === m && fAno === y) {
-        return {
-          isHoliday: true,
-          evento: f.evento,
-          tipo: /facultativo/i.test(f.evento) ? 'facultativo' : 'feriado',
-          diaSemana: f.dia
-        };
-      }
-    }
-    return { isHoliday: false };
+    const chave = `${date.getFullYear()}-${p2(date.getMonth() + 1)}-${p2(date.getDate())}`;
+    const f = PD.feriados().find((e) => e.data === chave);
+    if (!f) return { isHoliday: false };
+    return { isHoliday: true, evento: nomeEvento(f), tipo: facultativo(f) ? 'facultativo' : 'feriado', diaSemana: f.dia_semana };
   }
 
   global.isHolidayDate = isHolidayDate;
 
-  // Próximo feriado (de hoje em diante) para o cartão da tela de início
+  // Próximo feriado em dia útil (de hoje em diante) para o cartão da tela de início
   function getNextHoliday() {
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    for (const f of HOLIDAYS_2026) {
-      const parts = f.data.split('/');
-      const data = new Date(parts[2] ? parseInt(parts[2], 10) : 2026, parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
-      if (data >= hoje && f.dia !== 'Sábado' && f.dia !== 'Domingo') return { data, evento: f.evento };
+    const hoje = hojeZerado();
+    for (const f of PD.feriados()) {
+      const data = PD.data(f.data);
+      if (data >= hoje && data.getDay() !== 0 && data.getDay() !== 6) return { data, evento: nomeEvento(f) };
     }
     return null;
   }
 
   // Próximo pagamento, adiantamento ou 13º
   function getNextPaymentEvent() {
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    const eventos = [];
-    PAYMENT_2026.forEach((p, i) => {
-      eventos.push({ label: 'Pagamento', data: new Date(2026, i, p.pag) });
-      eventos.push({ label: 'Adiantamento', data: new Date(2026, i, p.adi) });
-      if (p.decimo) eventos.push({ label: i === 10 ? '1ª parcela 13º' : '2ª parcela 13º', data: new Date(2026, i, p.decimo) });
-    });
-    return eventos.filter(e => e.data >= hoje).sort((a, b) => a.data - b.data)[0] || null;
+    const hoje = hojeZerado();
+    const e = PD.pagamentos().find((p) => PD.data(p.data) >= hoje);
+    return e ? { label: rotuloPagamento(e), data: PD.data(e.data) } : null;
   }
 
   global.getNextHoliday = getNextHoliday;
   global.getNextPaymentEvent = getNextPaymentEvent;
+
+  // Chegaram dados novos da prefeitura: redesenha o que usa
+  PD.aoAtualizar(() => {
+    renderUserHolidays();
+    renderUserPayment();
+    if (global.renderHome) global.renderHome();
+  });
 
   // ===== Boot =====
   function initUserHelp() {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cardapio-v35';
+const CACHE_NAME = 'cardapio-v36';
 
 // ===== Notificacoes do site (Firebase Cloud Messaging) =====
 // Com o site fechado o FCM mostra a notificacao sozinho e, no clique, abre o link
@@ -54,9 +54,11 @@ const CORE_ASSETS = [
   './js/order.js',
   './js/admin.js',
   './js/menu-viewer.js',
+  './js/prefeituraSemente.js',
+  './js/prefeituraDados.js',
   './js/userhelp.js',
+  './js/links.js',
   './js/home.js',
-  './js/financas.js',
   './js/notificationChecker.js',
   './js/notificationTrigger.js',
   './js/pushRegistration.js',
@@ -94,6 +96,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   // APIs com dados que mudam (contracheque, releases, push): nunca servir do cache,
   // senao o cache-first devolve para sempre a primeira resposta.
+  // Dados do dia da prefeitura: o app guarda a última cópia sozinho (prefeituraDados.js)
+  if (url.includes('/dados/')) return;
   if (url.includes('api.github.com') || url.includes('mogidascruzes.sp.gov.br') || url.includes('workers.dev')) return;
 
   // Compara só o caminho: o index.html chama css/theme.css?v=... e js/app.js?v=..., e com o

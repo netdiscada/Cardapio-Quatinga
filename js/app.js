@@ -340,20 +340,11 @@
     if (!window.Capacitor || !Capacitor.isNativePlatform || !Capacitor.isNativePlatform()) return;
     const Push = Capacitor.Plugins.PushNotifications;
     if (!Push) return;
-    const Local = Capacitor.Plugins.LocalNotifications;
-    // Com o app aberto o Android nao mostra o push na barra: repassa para LocalNotifications
+    // Com o app aberto o próprio plugin ja poe o aviso na barra (capacitor.config.json,
+    // presentationOptions "alert"). Criar outro aqui deixava toda notificacao em dobro.
     Push.addListener('pushNotificationReceived', (n) => {
       if (!n) return;
-      const title = n.title || 'Cardápio Quatinga';
-      try { showToast(title, 'info', 4000); } catch (e) {}
-      if (Local) {
-        Local.schedule({
-          notifications: [{
-            id: Date.now() % 2147483647, title, body: n.body || '', extra: n.data || {},
-            channelId: 'cardapio_notifications', smallIcon: 'ic_notification'
-          }]
-        }).catch((e) => console.warn('LocalNotifications falhou:', e));
-      }
+      try { showToast(n.title || 'Cardápio Quatinga', 'info', 4000); } catch (e) {}
     });
     // Toque na notificacao com o app fechado/em segundo plano
     Push.addListener('pushNotificationActionPerformed', (event) => {
@@ -533,7 +524,6 @@
     if (global.bindHolidayCalendarHandlers) global.bindHolidayCalendarHandlers();
     if (global.bindEmployeeSearchHandler) global.bindEmployeeSearchHandler();
     if (global.bindRgfConsultHandler) global.bindRgfConsultHandler();
-    if (global.initFinancas) global.initFinancas();
 
     // ===== v3: Toggle do formulario de adicionar funcionario =====
     const toggleAddEmployeeFormBtn = document.getElementById('toggleAddEmployeeForm');
