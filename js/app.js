@@ -340,6 +340,7 @@
     if (!window.Capacitor || !Capacitor.isNativePlatform || !Capacitor.isNativePlatform()) return;
     const Push = Capacitor.Plugins.PushNotifications;
     if (!Push) return;
+    const Local = Capacitor.Plugins.LocalNotifications;
     // Com o app aberto o próprio plugin ja poe o aviso na barra (capacitor.config.json,
     // presentationOptions "alert"). Criar outro aqui deixava toda notificacao em dobro.
     Push.addListener('pushNotificationReceived', (n) => {
@@ -622,7 +623,8 @@
   main();
 
   // ===== Notificacoes Push (FCM via Capacitor) — roda somente no APK =====
-  setupPushNotifications();
+  // Falha nas notificações não pode impedir o login, que vem logo abaixo
+  try { setupPushNotifications(); } catch (e) { console.error('Notificações não iniciaram:', e); }
 
   // Dispara o listener de auth (login anonimo / admin)
   setupAuthStateListener();
