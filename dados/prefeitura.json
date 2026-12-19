@@ -1,5 +1,5 @@
 {
- "atualizado_em": "2026-12-10",
+ "atualizado_em": "2026-12-19",
  "calendario": [
   {
    "data": "2026-01-01",
@@ -478,12 +478,6 @@
    "ordem": 6
   },
   {
-   "id": 7,
-   "titulo": "Intranet",
-   "url": "https://online.mogidascruzes.sp.gov.br/intranet/",
-   "ordem": 7
-  },
-  {
    "id": 8,
    "titulo": "Agendamento de Férias",
    "url": "https://servicossmar.mogidascruzes.sp.gov.br/portalcidadao/#!/login",
@@ -492,7 +486,7 @@
   {
    "id": 9,
    "titulo": "Cursos de Capacitação para Servidores",
-   "url": "http://eggead.mogidascruzes.sp.gov.br/",
+   "url": "http://egg.mogidascruzes.sp.gov.br/",
    "ordem": 9
   },
   {
@@ -522,7 +516,7 @@
   {
    "id": 17,
    "titulo": "Visor de Informações para o Sistema Único de Assistência Social",
-   "url": "http://semas.mogidascruzes.sp.gov.br",
+   "url": "https://visuas.mogidascruzes.sp.gov.br/",
    "ordem": 17
   },
   {
@@ -530,12 +524,6 @@
    "titulo": "Avaliações de Desempenho",
    "url": "https://portalrh.mogidascruzes.sp.gov.br",
    "ordem": 19
-  },
-  {
-   "id": 20,
-   "titulo": "Eleições CIPA 2025-2027",
-   "url": "https://online.mogidascruzes.sp.gov.br/sis/eleicoescipapmmc2025/index.php",
-   "ordem": 20
   },
   {
    "id": 22,
@@ -566,12 +554,6 @@
    "titulo": "iZeus",
    "url": "https://mogidascruzes.izeus.com.br/ponto",
    "ordem": 103
-  },
-  {
-   "id": 26,
-   "titulo": "Portal do Servidor (legado)",
-   "url": "https://www.mogidascruzes.sp.gov.br/servidor",
-   "ordem": 104
   }
  ]
 }
