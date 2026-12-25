@@ -15,12 +15,17 @@
     const user = auth && auth.currentUser;
     if (!user) throw new Error('sem login');
     const idToken = await user.getIdToken();
+    // A leitura por IA nao pode ficar girando para sempre
+    const stop = payload.type === 'menu_ai' ? new AbortController() : null;
+    const timer = stop && setTimeout(() => stop.abort(), 120000);
     const res = await fetch(NOTIFY_ENDPOINT, {
+      signal: stop ? stop.signal : undefined,
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
       body: JSON.stringify(payload)
     });
     const data = await res.json().catch(() => ({}));
+    clearTimeout(timer);
     console.log('[notify]', payload.type, res.status, String(payload.type).startsWith('fin_') ? '' : data);
     if (!res.ok) throw new Error('notify ' + res.status);
     return data;

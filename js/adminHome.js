@@ -78,6 +78,12 @@
     const hasText = Object.keys(data.menuText || {}).length > 0;
     $('adm-text-title').textContent = hasText ? 'Preenchido' : 'Sem texto';
     $('adm-text-sub').textContent = hasText ? 'funcionários veem os pratos' : 'preencher com IA';
+    if (global.isMenuAiReading && global.isMenuAiReading()) {
+      $('adm-text-title').textContent = 'IA lendo…';
+      $('adm-text-sub').textContent = 'salva sozinha';
+    } else if (Object.values(data.aiDraft || {}).some(Boolean)) {
+      $('adm-text-sub').textContent = 'leitura da IA para conferir';
+    }
   }
 
   function bind() {

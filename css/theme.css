@@ -1242,3 +1242,54 @@ html.dark #user-links-section .rosa{--tint:#3B1229;--ink:#F9A8D4}html.dark #user
 #lk-vazio{text-align:center;color:var(--muted);font-size:13px;padding:18px}
 .lk-fonte{font-size:10px;color:var(--muted);text-align:right;margin:4px}
 #user-links-section .hidden{display:none}
+
+/* ===== Recorte em tela cheia, com alças grandes para o dedo ===== */
+#cropper-modal .crop-sheet { display: flex; flex-direction: column; width: 100%; max-width: 100%; height: 100%; max-height: 100%; padding: 12px; border: 0 !important; border-radius: 0 !important; overflow: hidden; }
+#cropper-modal .crop-help { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+/* A folga de 24px mantém as alças longe da borda do celular (gesto de voltar) */
+#cropper-modal #cropper-container { max-height: none; flex: 1; min-height: 0; padding: 24px; touch-action: none; }
+#cropper-modal .crop-stage { width: 100%; height: 100%; }
+#cropper-modal .cropper-point { width: 22px !important; height: 22px !important; margin: 0 !important; opacity: 1; border-radius: 50%; border: 3px solid #fff; background: var(--primary); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+#cropper-modal .point-n { top: -11px; left: calc(50% - 11px); }
+#cropper-modal .point-s { bottom: -11px; left: calc(50% - 11px); }
+#cropper-modal .point-e { right: -11px; top: calc(50% - 11px); }
+#cropper-modal .point-w { left: -11px; top: calc(50% - 11px); }
+#cropper-modal .point-ne { top: -11px; right: -11px; }
+#cropper-modal .point-nw { top: -11px; left: -11px; }
+#cropper-modal .point-se { bottom: -11px; right: -11px; }
+#cropper-modal .point-sw { bottom: -11px; left: -11px; }
+/* Área que o dedo pega: 48px nas bolinhas e uma faixa de 44px ao longo de cada lado */
+#cropper-modal .cropper-point::before { content: ''; position: absolute; top: -16px; right: -16px; bottom: -16px; left: -16px; width: auto; height: auto; opacity: 0; background: transparent; }
+#cropper-modal .cropper-line::before { content: ''; position: absolute; }
+#cropper-modal .line-n::before, #cropper-modal .line-s::before { left: 0; right: 0; top: -20px; bottom: -20px; }
+#cropper-modal .line-e::before, #cropper-modal .line-w::before { top: 0; bottom: 0; left: -20px; right: -20px; }
+
+/* ===== Botões de salvar sempre à vista ===== */
+.menutext-bar { position: sticky; top: 40px; z-index: 1; display: flex; gap: 6px; padding: 8px 0 6px; background: var(--surface); }
+.menutext-bar button { min-width: 0; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+.menutext-bar .menutext-save { width: auto; flex: 1; }
+.menutext-bar .btn-ai { flex: 1.2; }
+.menutext-bar .btn-secondary { flex: 0 0 auto; }
+.next-save { position: sticky; top: 44px; z-index: 1; margin-bottom: 12px; }
+
+/* ===== Andamento da leitura por IA e escolha do texto ===== */
+.menutext-log { list-style: none; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); font-size: 13px; color: var(--text); display: grid; gap: 4px; overflow-wrap: anywhere; }
+.menutext-log.hidden, .menutext-draft.hidden { display: none; }
+.menutext-log li.bad { color: #DC2626; font-weight: 700; }
+.menutext-log li.wait { color: var(--muted); font-weight: 700; }
+.menutext-draft { padding: 12px; border: 2px solid var(--accent); border-radius: 14px; font-size: 13px; color: var(--text); }
+.menutext-draft ul { margin: 8px 0; padding-left: 18px; }
+.menutext-draft div { display: flex; gap: 8px; flex-wrap: wrap; }
+.menutext-draft button { flex: 1; }
+
+/* ===== Férias ===== */
+.emp-row.away { border-style: dashed; }
+.emp-row.away .identity-avatar, .emp-row.away .emp-info strong { opacity: .55; }
+.name-chip.away { color: var(--muted); border: 1px dashed var(--border); background: transparent; }
+.vacation-check { display: flex; gap: 12px; align-items: flex-start; font-size: 13px; color: var(--muted); cursor: pointer; }
+.vacation-check input { width: 24px; height: 24px; flex: none; }
+.vacation-check b { display: block; font-size: 15px; color: var(--text); }
+/* Nome inteiro numa linha; os botões vão para a linha de baixo */
+#employee-list-container .emp-row { flex-wrap: wrap; row-gap: 6px; }
+#employee-list-container .emp-info { flex-basis: calc(100% - 64px); }
+#employee-list-container .vacation-employee-btn { margin-left: auto; }

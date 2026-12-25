@@ -241,7 +241,7 @@
                 }
             </style>
 <script src="js/menu-viewer.js?v=2026.19"></script>
-    <link rel="stylesheet" href="css/theme.css?v=2026.38">
+    <link rel="stylesheet" href="css/theme.css?v=2026.39">
     <!-- Tailwind já gerado (tailwind.config.js); fica por último, como o antigo Tailwind montado no celular -->
     <link rel="stylesheet" href="css/tailwind.css">
 </head>
@@ -582,6 +582,9 @@
                     <!-- Próxima Semana -->
                     <div id="admin-block-next" class="border-2 border-blue-100 dark:border-blue-900/30 rounded-xl p-5 bg-blue-50/40 dark:bg-blue-900/10 flex flex-col transition-colors">
                         <h3 class="font-bold text-lg text-blue-700 dark:text-blue-400 mb-3 flex items-center gap-2">Preparar Próxima Semana</h3>
+                        <button id="uploadImageBtn" class="next-save w-full bg-blue-600 dark:bg-blue-500 text-white font-bold py-3 px-4 rounded-xl hover:bg-blue-700 dark:hover:bg-blue-600 disabled:bg-gray-400 dark:disabled:bg-zinc-700 disabled:text-gray-500 disabled:cursor-not-allowed transition shadow-md cursor-pointer" disabled>
+                            Salvar Cardápio para a Próxima Semana
+                        </button>
                         <div class="flex-1">
                             <!-- APRIMORAMENTO: Upload de imagem com drag-and-drop e feedback -->
                             <div class="mb-4">
@@ -647,9 +650,6 @@
                                 <p class="text-[10px] text-gray-500 dark:text-gray-400 mt-1">Aparece na tela do cardápio dos funcionários (acima da imagem). Deixe vazio para não mostrar.</p>
                             </div>
                         </div>
-                        <button id="uploadImageBtn" class="w-full bg-blue-600 dark:bg-blue-500 text-white font-bold py-3 px-4 rounded-xl hover:bg-blue-700 dark:hover:bg-blue-600 disabled:bg-gray-400 dark:disabled:bg-zinc-700 disabled:text-gray-500 disabled:cursor-not-allowed transition shadow-md cursor-pointer" disabled>
-                            Salvar Cardápio para a Próxima Semana
-                        </button>
                         <button id="deleteNextWeekBtn" class="mt-2 w-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-bold py-2 px-4 rounded-xl hover:bg-red-200 dark:hover:bg-red-900/50 transition shadow-sm hidden cursor-pointer">
                             🗑️ Apagar cardápio da próxima semana
                         </button>
@@ -672,13 +672,15 @@
                             <button type="button" data-target="next">Próxima</button>
                         </div>
                     </div>
-                    <p id="menutext-status" class="menutext-status"></p>
-                    <div class="menutext-actions">
-                        <button type="button" id="menutext-ai" class="btn-primary btn-ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>Preencher com IA</button>
+                    <div class="menutext-bar">
+                        <button type="button" id="menutext-save" class="btn-primary menutext-save">Salvar</button>
+                        <button type="button" id="menutext-ai" class="btn-primary btn-ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>Ler com IA</button>
                         <button type="button" id="menutext-clear" class="btn-secondary">Limpar</button>
                     </div>
+                    <p id="menutext-status" class="menutext-status"></p>
+                    <ul id="menutext-log" class="menutext-log hidden" aria-live="polite"></ul>
+                    <div id="menutext-draft" class="menutext-draft hidden"></div>
                     <div id="menutext-grid" class="menutext-grid"></div>
-                    <button type="button" id="menutext-save" class="btn-primary menutext-save">Salvar cardápio digitado</button>
                 </div>
                 </div>
             </section>
@@ -888,10 +890,11 @@
 
     <!-- Modal do Cropper -->
     <div id="cropper-modal" class="modal-overlay hidden no-print">
-        <div class="modal-content w-full max-w-2xl h-[80vh] flex flex-col p-4 sm:p-6">
-            <h2 class="text-xl font-bold mb-4 text-gray-800 dark:text-white shrink-0">Recortar Imagem</h2>
+        <div class="modal-content crop-sheet">
+            <h2 class="text-xl font-bold mb-2 text-gray-800 dark:text-white shrink-0">Recortar imagem</h2>
+            <p class="crop-help">Arraste qualquer lado ou canto. Arraste o meio para mover.</p>
             <div id="cropper-container" class="flex-1 min-h-0 rounded-lg overflow-hidden border border-gray-200 dark:border-zinc-700">
-                <img id="cropper-image" src="" alt="Cortar">
+                <div class="crop-stage"><img id="cropper-image" src="" alt="Cortar"></div>
             </div>
             <div class="mt-4 flex justify-end space-x-3 shrink-0">
                 <button type="button" id="cancel-crop-btn" class="cancel-modal-btn px-4 py-2 bg-gray-300 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 font-bold rounded-lg hover:bg-gray-400 dark:hover:bg-zinc-700 transition-colors cursor-pointer">Cancelar</button>
@@ -932,6 +935,7 @@
                     <label for="editEmployeeName" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Nome Completo</label>
                     <input type="text" id="editEmployeeName" class="mt-1 w-full px-4 py-3 border border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white font-bold transition-colors" required>
                 </div>
+                <label class="vacation-check"><input type="checkbox" id="editEmployeeFerias"><span><b>De férias</b>Não aparece como faltando pedir nem recebe lembrete.</span></label>
                 <div class="mt-6 flex justify-end space-x-4">
                     <button type="button" class="cancel-modal-btn px-4 py-2 bg-gray-300 dark:bg-zinc-800 text-gray-800 dark:text-gray-200 font-bold rounded-lg hover:bg-gray-400 dark:hover:bg-zinc-700 transition-colors cursor-pointer">Cancelar</button>
                     <button type="submit" class="px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white font-bold rounded-lg hover:bg-blue-700 dark:bg-blue-600 transition-colors cursor-pointer">Salvar Alterações</button>
@@ -997,23 +1001,23 @@
     <script src="js/db.js?v=2026.17"></script>
     <script src="js/prefeitura.js?v=2026.1"></script>
     <script src="js/auth.js?v=2026.1"></script>
-    <script src="js/ui.js?v=2026.31"></script>
+    <script src="js/ui.js?v=2026.32"></script>
     <script src="js/order.js?v=2026.26"></script>
     <script src="js/prefeituraSemente.js?v=2026.1"></script>
     <script src="js/prefeituraDados.js?v=2026.1"></script>
     <script src="js/userhelp.js?v=2026.21"></script>
     <script src="js/links.js?v=2026.1"></script>
     <script src="js/home.js?v=2026.5"></script>
-    <script src="js/admin.js?v=2026.28"></script>
+    <script src="js/admin.js?v=2026.29"></script>
     <script src="js/notificationChecker.js?v=2026.14"></script>
-    <script src="js/notificationTrigger.js?v=2026.15"></script>
+    <script src="js/notificationTrigger.js?v=2026.16"></script>
     <script src="js/pushRegistration.js?v=2026.15"></script>
     <script src="js/installHelper.js?v=2026.16"></script>
     <script src="js/adminNotify.js?v=2026.15"></script>
-    <script src="js/menuText.js?v=2026.4"></script>
-    <script src="js/adminHome.js?v=2026.3"></script>
+    <script src="js/menuText.js?v=2026.5"></script>
+    <script src="js/adminHome.js?v=2026.4"></script>
     <script src="js/appUpdate.js?v=2026.12"></script>
-    <script src="js/app.js?v=2026.27"></script>
+    <script src="js/app.js?v=2026.28"></script>
 <!-- Visor de PDF: o PDF aparece aqui dentro do app, sem baixar (js/admin.js openPdfVisor) -->
 <div id="pdf-visor" class="hidden no-print" role="dialog" aria-modal="true" aria-label="PDF da semana">
     <header class="pdfv-top">

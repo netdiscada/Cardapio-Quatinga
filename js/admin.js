@@ -174,18 +174,43 @@
       let html = '';
       snapshot.forEach(doc => {
         const employee = doc.data();
-        html += `<div class="emp-row" data-search="${esc((doc.id + ' ' + employee.nome).toLowerCase())}">
+        const away = !!employee.emFerias;
+        html += `<div class="emp-row${away ? ' away' : ''}" data-search="${esc((doc.id + ' ' + employee.nome).toLowerCase())}">
           <span class="identity-avatar">${esc(initials(employee.nome))}</span>
-          <span class="emp-info"><strong>${esc(employee.nome)}</strong><span>RGF ${esc(doc.id)}</span></span>
+          <span class="emp-info"><strong>${esc(employee.nome)}</strong><span>RGF ${esc(doc.id)}${away ? ' · <b>de férias</b>' : ''}</span></span>
+          <button type="button" data-id="${esc(doc.id)}" data-away="${away}" class="vacation-employee-btn btn-ghost" aria-pressed="${away}">${away ? 'Voltou' : 'Férias'}</button>
           <button type="button" data-id="${esc(doc.id)}" data-name="${esc(employee.nome)}" class="edit-employee-btn btn-ghost">Editar</button>
           <button type="button" data-id="${esc(doc.id)}" data-name="${esc(employee.nome)}" class="delete-employee-btn btn-ghost danger" aria-label="Excluir ${esc(employee.nome)}">Excluir</button>
         </div>`;
       });
-      container.innerHTML = `<p class="emp-count">${snapshot.size} funcionários cadastrados</p>` + html;
+      const awayCount = snapshot.docs.filter(d => d.data().emFerias).length;
+      container.innerHTML = `<p class="emp-count">${snapshot.size} funcionários cadastrados${awayCount ? ` · ${awayCount} de férias` : ''}</p>` + html;
+      container.querySelectorAll('.vacation-employee-btn').forEach(b => b.addEventListener('click', () => setVacation(b)));
+      // A lista foi refeita: mantém a busca que estava digitada
+      document.getElementById('employeeSearch')?.dispatchEvent(new Event('input'));
     } catch (error) {
       console.error("Erro:", error);
       container.innerHTML = `<p class="text-center text-red-500 font-bold">Falha ao carregar funcionários.</p>`;
     }
+  }
+
+  async function setVacation(btn) {
+    const away = btn.dataset.away !== 'true';
+    btn.disabled = true;
+    try {
+      await fb.updateDoc(fb.doc(db, "funcionarios", btn.dataset.id), { emFerias: away });
+      showToast(away ? 'Marcado de férias.' : 'Voltou das férias.', 'success');
+      await loadAndRenderEmployees();
+      refreshOrderStatus();
+    } catch (error) {
+      btn.disabled = false;
+      showToast('Falha ao salvar.', 'error');
+    }
+  }
+
+  // Quem falta pedir muda junto com as férias
+  function refreshOrderStatus() {
+    if (global.renderOrderStatus) global.renderOrderStatus(global.__state.allOrders || []);
   }
 
   async function handleAddEmployee(e) {
@@ -218,10 +243,18 @@
     });
   }
 
-  function openEmployeeEditModal(rgf, nome) {
+  async function openEmployeeEditModal(rgf, nome) {
+    const vacation = document.getElementById('editEmployeeFerias');
+    vacation.checked = false;
+    vacation.disabled = true;
     document.getElementById('editEmployeeRGF').value = rgf;
     document.getElementById('editEmployeeName').value = nome;
     document.getElementById('edit-employee-modal').classList.remove('hidden');
+    try {
+      const snap = await fb.getDoc(fb.doc(db, "funcionarios", rgf));
+      vacation.checked = !!(snap.data() || {}).emFerias;
+      vacation.disabled = false;
+    } catch (error) { console.warn('Férias não carregou:', error.message); }
   }
 
   async function handleSaveEmployeeChanges(e) {
@@ -231,10 +264,13 @@
     const newName = document.getElementById('editEmployeeName').value.trim();
     if (!newName) return;
     try {
-      await fb.updateDoc(fb.doc(db, "funcionarios", rgf), { nome: newName });
+      const vacation = document.getElementById('editEmployeeFerias');
+      // Se o estado não carregou, não mexe nas férias
+      await fb.updateDoc(fb.doc(db, "funcionarios", rgf), vacation.disabled ? { nome: newName } : { nome: newName, emFerias: vacation.checked });
       showToast("Atualizado!", 'success');
       document.getElementById('edit-employee-modal').classList.add('hidden');
       loadAndRenderEmployees();
+      refreshOrderStatus();
     } catch (error) { showToast("Falha ao salvar.", 'error'); }
   }
 

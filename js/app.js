@@ -93,7 +93,7 @@
         if (st.cropperInstance) st.cropperInstance.destroy();
         st.cropperInstance = new Cropper(cropperImage, {
           viewMode: 1, dragMode: 'move', autoCropArea: 0.95, restore: false, guides: true,
-          center: true, highlight: false, cropBoxMovable: true, cropBoxResizable: true, toggleDragModeOnDblclick: false,
+          center: true, highlight: false, cropBoxMovable: true, cropBoxResizable: true, toggleDragModeOnDblclick: false, minCropBoxWidth: 96, minCropBoxHeight: 96,
         });
         if (feedback) feedback.textContent = '';
       };
@@ -153,7 +153,7 @@
         if (st.cropperInstance) st.cropperInstance.destroy();
         st.cropperInstance = new Cropper(cropperImage, {
           viewMode: 1, dragMode: 'move', autoCropArea: 0.95, restore: false, guides: true,
-          center: true, highlight: false, cropBoxMovable: true, cropBoxResizable: true, toggleDragModeOnDblclick: false,
+          center: true, highlight: false, cropBoxMovable: true, cropBoxResizable: true, toggleDragModeOnDblclick: false, minCropBoxWidth: 96, minCropBoxHeight: 96,
         });
       });
     }
@@ -161,7 +161,7 @@
     // ===== Cancel/Confirm do cropper =====
     document.getElementById('cancel-crop-btn').addEventListener('click', () => {
       document.getElementById('cropper-modal').classList.add('hidden');
-      st.finalImageBase64 = null;
+      fileInput.value = '';
       if (st.cropperInstance) { st.cropperInstance.destroy(); st.cropperInstance = null; }
     });
 
@@ -251,6 +251,7 @@
   //   order  -> funcionario: abre a tela de pedido da semana certa
   //   orders -> ADM: abre a aba Pedidos
   //   pdf    -> ADM: abre a aba Pedidos e ja gera o PDF ("todos concluiram")
+  //   menutext -> ADM: abre o cardapio digitado que a IA acabou de ler
   // =====================================================================
   function waitFor(check, timeoutMs) {
     return new Promise((resolve) => {
@@ -288,6 +289,16 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       const rgfInput = document.getElementById('employeeRGF');
       if (rgfInput && !rgfInput.value) rgfInput.focus();
+      return;
+    }
+
+    if (action === 'menutext') {
+      if (!isAdmin) return;
+      if (localStorage.getItem('currentAppView') !== 'admin' || document.getElementById('admin-view').classList.contains('hidden')) {
+        global.showAdminView();
+      }
+      await waitFor(() => !!(st.currentMenuData && st.currentMenuData.menuImageBase64), 8000);
+      if (global.openMenuText) global.openMenuText(isNextWeek ? 'next' : 'current');
       return;
     }
 

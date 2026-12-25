@@ -351,8 +351,9 @@
       const allEmployees = employeeSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       const orderedRGFs = new Set(orders.map(orderDoc => orderDoc.data().employeeRGF));
       const haveOrdered = allEmployees.filter(emp => orderedRGFs.has(emp.id));
-      const haveNotOrdered = allEmployees.filter(emp => !orderedRGFs.has(emp.id));
-      global.__adminStats = { done: haveOrdered.length, total: allEmployees.length, pending: haveNotOrdered.map(e => String(e.nome || '').split(/\s+/)[0]) };
+      const haveNotOrdered = allEmployees.filter(emp => !orderedRGFs.has(emp.id) && !emp.emFerias);
+      const onVacation = allEmployees.filter(emp => !orderedRGFs.has(emp.id) && emp.emFerias);
+      global.__adminStats = { done: haveOrdered.length, total: haveOrdered.length + haveNotOrdered.length, pending: haveNotOrdered.map(e => String(e.nome || '').split(/\s+/)[0]) };
       if (global.renderAdminHome) global.renderAdminHome();
       const chips = (list, cls) => list.map(e => `<span class="name-chip ${cls}">${esc(e.nome)}</span>`).join('');
       let html = `<div class="status-pills">
@@ -360,7 +361,8 @@
           <div class="status-pill ${haveNotOrdered.length ? 'warn' : 'ok'}"><b>${haveNotOrdered.length}</b><span>faltam</span></div>
         </div>
         ${haveNotOrdered.length ? `<p class="status-label">Ainda não pediram</p><div class="name-chips">${chips(haveNotOrdered, 'warn')}</div>` : '<p class="status-label">Todos os funcionários fizeram o pedido.</p>'}
-        ${haveOrdered.length ? `<details class="status-more"><summary>Ver quem já pediram (${haveOrdered.length})</summary><div class="name-chips">${chips(haveOrdered, 'ok')}</div></details>` : ''}`;
+        ${haveOrdered.length ? `<details class="status-more"><summary>Ver quem já pediram (${haveOrdered.length})</summary><div class="name-chips">${chips(haveOrdered, 'ok')}</div></details>` : ''}
+        ${onVacation.length ? `<p class="status-label">De férias (${onVacation.length})</p><div class="name-chips">${chips(onVacation, 'away')}</div>` : ''}`;
       container.innerHTML = html;
     } catch (error) { container.innerHTML = '<p class="text-red-500 font-bold">Falha ao carregar status.</p>'; }
   }

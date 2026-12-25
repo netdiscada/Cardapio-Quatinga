@@ -1,7 +1,7 @@
 // Cardapio Quatinga - menuText.js
 // ADM: cardapio digitado (principal, opcao e guarnicao de cada dia) da semana atual ou da
-// proxima. "Preencher com IA" manda a foto ao Worker (Workers AI / Gemini) e o ADM revisa
-// antes de salvar em menuText / nextMenuText. Aba Dev: chave do Gemini (guardada pelo Worker).
+// proxima. "Preencher com IA" manda a foto ao Worker (Workers AI / Gemini), que salva em menuText /
+// nextMenuText se a semana estiver vazia; com texto, a leitura vira rascunho para o ADM escolher. Aba Dev: chave do Gemini (guardada pelo Worker).
 
 (function (global) {
   const fb = global.fb;
@@ -13,34 +13,83 @@
   const FIELDS = [['principal', 'Prato principal'], ['opcao', 'Opção'], ['guarnicao', 'Guarnição']];
   let target = 'current';
 
-  function textKey() { return target === 'next' ? 'nextMenuText' : 'menuText'; }
+  // Leitura em andamento, registro e edicoes nao salvas, por semana. Ficam fora da tela:
+  // fechar a janela, trocar de aba ou o banco atualizar nao perde nada
+  const jobs = { current: null, next: null };
+  const typed = { current: null, next: null };
+
+  function keyOf(week) { return week === 'next' ? 'nextMenuText' : 'menuText'; }
 
   // Foto que a IA vai ler: a da semana escolhida (na próxima, a recém-recortada vale mais)
-  function targetImage() {
+  function targetImage(week) {
     const st = S();
-    if (target === 'next') return st.finalImageBase64 || st.currentMenuData.nextMenuImageBase64 || '';
+    if (week === 'next') return st.finalImageBase64 || st.currentMenuData.nextMenuImageBase64 || '';
     return st.currentMenuData.menuImageBase64 || '';
   }
 
-  function renderEditor(values) {
+  // Identifica a foto: um rascunho da IA so vale para a foto que ela leu
+  function photoSig(dataUrl) { return dataUrl.length + ':' + dataUrl.slice(-32); }
+
+  function hasDish(text) {
+    return Object.values(text || {}).some(day => Object.values(day || {}).some(v => String(v || '').trim()));
+  }
+
+  // Leitura que ficou esperando o ADM porque a semana ja tinha texto
+  function draftFor(week) {
+    const draft = (S().currentMenuData.aiDraft || {})[week];
+    return draft && draft.days && draft.sig === photoSig(targetImage(week)) ? draft : null;
+  }
+
+  function dishList(days) {
+    return weekDays.map(day => {
+      const v = days[getDayId(day)] || {};
+      return `<li><b>${esc(day.replace('-feira', ''))}:</b> ${esc([v.principal, v.opcao, v.guarnicao].filter(Boolean).join(' · ') || '—')}</li>`;
+    }).join('');
+  }
+
+  function renderLog() {
+    const box = $('menutext-log');
+    const job = jobs[target];
+    box.classList.toggle('hidden', !job);
+    if (!job) { box.innerHTML = ''; return; }
+    const lines = job.log.map(l => `<li class="${l.kind}">${esc(l.text)}</li>`);
+    if (job.running) lines.push(`<li class="wait">Esperando a resposta da IA… ${Math.round((Date.now() - job.t0) / 1000)} s</li>`);
+    box.innerHTML = lines.join('');
+  }
+
+  function renderDraft() {
+    const box = $('menutext-draft');
+    const draft = jobs[target] && jobs[target].running ? null : draftFor(target);
+    box.classList.toggle('hidden', !draft);
+    box.innerHTML = draft ? `<p><b>A IA leu a foto, mas já existe texto.</b> Qual fica?</p><ul>${dishList(draft.days)}</ul>
+      <div><button type="button" class="btn-primary" data-draft="use">Usar o da IA</button><button type="button" class="btn-secondary" data-draft="drop">Manter o meu</button></div>` : '';
+  }
+
+  function renderEditor() {
     const st = S();
-    const data = values || st.currentMenuData[textKey()] || {};
+    const data = typed[target] || st.currentMenuData[keyOf(target)] || {};
     const holidays = (target === 'next' ? st.currentMenuData.nextHolidays : st.currentMenuData.holidays) || [];
+    const reading = !!(jobs[target] && jobs[target].running);
     $('menutext-grid').innerHTML = weekDays.map(day => {
       const id = getDayId(day);
       const v = data[id] || {};
       const holiday = holidays.includes(id);
       return `<fieldset class="mt-day${holiday ? ' holiday' : ''}" data-day="${id}">
         <legend>${esc(day.replace('-feira', ''))}${holiday ? ' <span>feriado</span>' : ''}</legend>
-        ${FIELDS.map(([f, label]) => `<label><span>${label}</span><input type="text" maxlength="120" data-field="${f}" value="${esc(v[f] || '')}" placeholder="${holiday ? 'Sem almoço' : '—'}"></label>`).join('')}
+        ${FIELDS.map(([f, label]) => `<label><span>${label}</span><input type="text" maxlength="120" data-field="${f}" value="${esc(v[f] || '')}" placeholder="${holiday ? 'Sem almoço' : '—'}"${reading ? ' disabled' : ''}></label>`).join('')}
       </fieldset>`;
     }).join('');
     document.querySelectorAll('#menutext-tabs button').forEach(b => b.classList.toggle('active', b.dataset.target === target));
-    const has = !!targetImage();
-    $('menutext-ai').disabled = !has;
-    $('menutext-status').textContent = has
-      ? (Object.keys(st.currentMenuData[textKey()] || {}).length ? 'Texto salvo. Os funcionários veem os nomes dos pratos.' : 'Ainda sem texto: os funcionários veem só a foto.')
+    const has = !!targetImage(target);
+    $('menutext-ai').disabled = !has || reading;
+    $('menutext-save').disabled = reading;
+    $('menutext-clear').disabled = reading;
+    $('menutext-status').textContent = reading ? 'A IA está lendo. Pode sair desta tela: ela salva sozinha e avisa.'
+      : typed[target] ? 'Há mudanças não salvas.'
+      : has ? (hasDish(st.currentMenuData[keyOf(target)]) ? 'Texto salvo. Os funcionários veem os nomes dos pratos.' : 'Ainda sem texto: os funcionários veem só a foto.')
       : (target === 'next' ? 'Escolha e recorte a foto da próxima semana primeiro.' : 'Não há cardápio ativo.');
+    renderLog();
+    renderDraft();
   }
 
   function readEditor() {
@@ -83,34 +132,98 @@
     return `${name}${r.model ? ' · ' + r.model : ''}${r.ms ? ' · ' + Math.round(r.ms / 1000) + ' s' : ''}`;
   }
 
+  // Mesma regra do Worker, usada quando ele nao conseguiu salvar (ou no modo teste)
+  async function saveFromApp(week, days, sig) {
+    const ref = global.getMenuDocRef();
+    return fb.runTransaction(global.db, async (tx) => {
+      const snap = await tx.get(ref);
+      const data = (snap.exists && snap.data()) || {};
+      const keep = hasDish(data[keyOf(week)]);
+      tx.set(ref, keep ? { aiDraft: { [week]: { days, sig } } } : { [keyOf(week)]: days, aiDraft: { [week]: null } }, { merge: true });
+      return keep ? 'draft' : 'text';
+    });
+  }
+
+  function applyLocal(week, saved, days, sig) {
+    const data = S().currentMenuData;
+    const drafts = { ...(data.aiDraft || {}) };
+    if (saved === 'text') { data[keyOf(week)] = days; delete drafts[week]; }
+    else drafts[week] = { days, sig };
+    data.aiDraft = drafts;
+  }
+
+  function refresh() {
+    if ($('menutext-grid')) renderEditor();
+    if (global.renderAdminHome) global.renderAdminHome();
+  }
+
   async function fillWithAi() {
-    const original = targetImage();
-    if (!original) return;
-    const img = await compressForAi(original);
-    const btn = $('menutext-ai');
-    btn.disabled = true;
-    const label = btn.innerHTML;
-    btn.textContent = 'Lendo a foto...';
-    const t0 = Date.now();
-    const tick = setInterval(() => {
-      $('menutext-status').textContent = `A IA está lendo o cardápio... ${Math.round((Date.now() - t0) / 1000)} s (não feche esta tela)`;
-    }, 1000);
-    $('menutext-status').textContent = 'A IA está lendo o cardápio...';
+    const week = target;
+    const original = targetImage(week);
+    if (!original || (jobs[week] && jobs[week].running)) return;
+    const job = jobs[week] = { running: true, t0: Date.now(), log: [] };
+    const log = (text, kind = 'ok') => { job.log.push({ text, kind }); if (target === week) renderLog(); };
+    const label = week === 'next' ? 'próxima semana' : 'semana atual';
+    typed[week] = null;
+    refresh();
+    const tick = setInterval(() => { if (target === week) renderLog(); }, 1000);
     try {
-      const r = await global.callNotifyEndpoint({ type: 'menu_ai', image: img });
-      if (r.error || !r.days) throw new Error((r.errors && r.errors.join(' | ')) || r.error || 'sem resposta');
-      renderEditor(r.days);
-      $('menutext-status').textContent = `Preenchido pela IA (${providerLabel(r)}). Confira cada dia e toque em Salvar.`;
-      showToast('Cardápio preenchido. Confira antes de salvar.', 'success');
+      const img = await compressForAi(original);
+      const sig = photoSig(original);
+      log(`Foto preparada (${Math.round(img.length * 0.75 / 1024)} KB)`);
+      log('Foto enviada para a IA');
+      const r = await global.callNotifyEndpoint({ type: 'menu_ai', image: img, week, photoSig: sig });
+      (r.errors || []).forEach(e => log('Falhou: ' + e, 'bad'));
+      if (r.error || !r.days) throw new Error(r.error || 'sem resposta');
+      const days = Object.values(r.days).filter(d => d.principal || d.opcao).length;
+      log(`${providerLabel(r)} leu a foto: ${days} dia(s) com prato`);
+      let saved = r.saved;
+      if (!saved) {
+        try { saved = await saveFromApp(week, r.days, sig); }
+        catch (e) {
+          console.error('[menuText] salvar falhou:', e.message);
+          typed[week] = r.days;
+          log('Não consegui salvar. O texto está abaixo: toque em Salvar.', 'bad');
+          showToast(`IA leu a ${label}, mas não salvou. Toque em Salvar.`, 'error', 8000);
+          return;
+        }
+      }
+      if (saved === 'stale') {
+        log('A semana virou durante a leitura: nada foi salvo. Leia de novo.', 'bad');
+        showToast('A semana virou durante a leitura. Nada foi salvo.', 'error', 8000);
+        return;
+      }
+      applyLocal(week, saved, r.days, sig);
+      if (saved === 'text') {
+        log('Salvo. Os funcionários já veem os pratos: confira.');
+        if (week === 'next' && S().finalImageBase64) log('Falta salvar a foto da próxima semana.', 'bad');
+        showToast(`IA leu e salvou a ${label}. Confira os pratos.`, 'success', 7000);
+      } else {
+        log('Já havia texto: escolha abaixo qual fica.');
+        showToast(`IA leu a ${label}. Já havia texto: escolha qual fica.`, 'info', 8000);
+      }
     } catch (err) {
       console.error('[menuText] IA falhou:', err.message);
-      $('menutext-status').textContent = 'A IA não conseguiu ler: ' + err.message + '. Você pode digitar à mão.';
+      const lost = err.name === 'AbortError' || /fetch|network/i.test(err.message);
+      log(lost ? 'A conexão caiu ou demorou demais. Se o servidor terminar, o texto aparece sozinho; senão, toque em Ler com IA de novo.'
+        : 'A IA não conseguiu ler: ' + err.message + '. Tente de novo ou digite à mão.', 'bad');
       showToast('A IA não conseguiu ler a foto.', 'error', 6000);
     } finally {
       clearInterval(tick);
-      btn.disabled = false;
-      btn.innerHTML = label;
+      job.running = false;
+      refresh();
     }
+  }
+
+  async function saveValue(week, value, message) {
+    const data = { [keyOf(week)]: value, aiDraft: { [week]: null } };
+    await fb.setDoc(global.getMenuDocRef(), data, { merge: true });
+    const menu = S().currentMenuData;
+    menu[keyOf(week)] = value;
+    menu.aiDraft = { ...(menu.aiDraft || {}), [week]: null };
+    typed[week] = null;
+    showToast(message, 'success');
+    refresh();
   }
 
   async function saveText() {
@@ -118,14 +231,28 @@
     btn.disabled = true;
     try {
       const value = readEditor();
-      await fb.setDoc(global.getMenuDocRef(), { [textKey()]: value }, { merge: true });
-      S().currentMenuData[textKey()] = value;
-      showToast(Object.keys(value).length ? 'Cardápio digitado salvo.' : 'Texto apagado: os funcionários veem só a foto.', 'success');
-      renderEditor();
+      await saveValue(target, value, Object.keys(value).length ? 'Cardápio digitado salvo.' : 'Texto apagado: os funcionários veem só a foto.');
     } catch (err) {
       showToast('Não foi possível salvar o texto.', 'error');
     } finally {
       btn.disabled = false;
+    }
+  }
+
+  async function onDraft(e) {
+    const b = e.target.closest('button[data-draft]');
+    const draft = b && draftFor(target);
+    if (!draft) return;
+    const week = target;
+    try {
+      if (b.dataset.draft === 'use') await saveValue(week, draft.days, 'Texto da IA salvo.');
+      else {
+        await fb.setDoc(global.getMenuDocRef(), { aiDraft: { [week]: null } }, { merge: true });
+        S().currentMenuData.aiDraft = { ...(S().currentMenuData.aiDraft || {}), [week]: null };
+        refresh();
+      }
+    } catch (err) {
+      showToast('Não foi possível salvar.', 'error');
     }
   }
 
@@ -211,6 +338,11 @@
       target = b.dataset.target;
       renderEditor();
     });
+    $('menutext-grid').addEventListener('input', () => {
+      typed[target] = readEditor();
+      $('menutext-status').textContent = 'Há mudanças não salvas.';
+    });
+    $('menutext-draft').addEventListener('click', onDraft);
     $('menutext-ai').addEventListener('click', fillWithAi);
     // Botão na aba de inserir a imagem: lê a foto da próxima semana e abre a revisão do texto
     $('uploadAiBtn')?.addEventListener('click', () => {
@@ -222,6 +354,8 @@
     $('menutext-save').addEventListener('click', saveText);
     $('menutext-clear').addEventListener('click', () => {
       document.querySelectorAll('#menutext-grid input').forEach(i => { i.value = ''; });
+      typed[target] = readEditor();
+      $('menutext-status').textContent = 'Há mudanças não salvas.';
     });
     $('ai-config-refresh')?.addEventListener('click', () => aiConfig({ action: 'get' }));
     $('ai-order')?.addEventListener('click', (e) => {
@@ -242,6 +376,12 @@
     });
   }
 
+  global.isMenuAiReading = function () { return !!(jobs.current && jobs.current.running) || !!(jobs.next && jobs.next.running); };
+  global.openMenuText = function (week) {
+    target = week === 'next' ? 'next' : 'current';
+    if (global.openAdmPop) global.openAdmPop('menutext-card', 'Cardápio digitado');
+    else renderEditor();
+  };
   global.renderMenuTextEditor = function () { if ($('menutext-grid')) renderEditor(); };
   global.loadAiConfig = function () { if ($('ai-config-status')) aiConfig({ action: 'get' }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
