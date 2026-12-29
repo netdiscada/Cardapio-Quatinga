@@ -185,103 +185,90 @@ function safeToMillis(ts) {
   global.getRotationTime = getRotationTime;
   global.__weekCalendar = { mondayOf, addDays };
 
-  // autoTurnWeek: transacao read-write com lock + metadata.fromCache (v1.x)
+  // Operações que apagam ou viram pedidos leem SEMPRE do servidor: a leitura rápida (getFast) pode
+  // devolver a lista guardada no celular e deixar pedidos novos para trás
+  function serverOrders() {
+    return collection(db, "pedidosDaSemana").get({ source: 'server' });
+  }
+
+  // Vira cardápio e pedidos na mesma transação (ou tudo ou nada). expectedTarget: só vira se a data
+  // marcada ainda for a mesma, para não virar duas vezes junto com o Worker.
+  async function rotateWeek(expectedTarget) {
+    const ordersSnap = await serverOrders();
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(global.getMenuDocRef());
+      const data = (snap.exists && snap.data()) || {};
+      if (!data.nextMenuImageBase64) return false;
+      if (expectedTarget && data.targetRotationDate !== expectedTarget) return false;
+      const draft = (data.aiDraft || {}).next || null;
+      tx.update(global.getMenuDocRef(), {
+        menuImageBase64: data.nextMenuImageBase64,
+        holidays: data.nextHolidays || [],
+        menuText: data.nextMenuText || {},
+        weekMonday: data.nextWeekMonday || null,
+        nextMenuImageBase64: '',
+        nextHolidays: [],
+        nextMenuText: {},
+        nextWeekMonday: null,
+        targetRotationDate: null,
+        aiDraft: draft ? { current: draft } : {}
+      });
+      ordersSnap.forEach(d => {
+        if (d.data().isNextWeek === true) tx.update(d.ref, { isNextWeek: false });
+        else tx.delete(d.ref);
+      });
+      return true;
+    });
+  }
+
+  // autoTurnWeek: o ADM está com o app aberto e passou da hora (o Worker faria em até 15 min)
   async function autoTurnWeek(menuData) {
     try {
-      let isWinner = false;
-      // Usamos uma transacao no servidor para garantir que so 1 pessoa (ou dispositivo)
-      // consiga fazer a virada
-      await runTransaction(db, async (transaction) => {
-        const menuServerSnap = await transaction.get(global.getMenuDocRef());
-        if (!menuServerSnap.exists) return;
-        const serverData = menuServerSnap.data();
-        // Verifica se a targetRotationDate ainda e valida no servidor.
-        if (serverData.targetRotationDate && serverData.targetRotationDate === menuData.targetRotationDate) {
-          transaction.set(global.getMenuDocRef(), {
-            menuImageBase64: menuData.nextMenuImageBase64 || '',
-            holidays: menuData.nextHolidays || [],
-            menuText: menuData.nextMenuText || {},
-            weekMonday: serverData.nextWeekMonday || null,
-            nextMenuImageBase64: '',
-            nextHolidays: [],
-            nextMenuText: {},
-            nextWeekMonday: null,
-            targetRotationDate: null
-          }, { merge: true });
-          isWinner = true; // Confirma que ESSE celular obteve sucesso em virar a semana
-        }
-      });
-
-      // Se outro dispositivo ja fez o trabalho, paramos aqui
-      if (!isWinner) {
-        console.log("A virada de semana já foi processada por outro cliente ou pelo servidor.");
-        return;
-      }
-
-      const menuDocRef = global.getMenuDocRef();
-      const batch = writeBatch(db);
-      const ordersSnap = await getDocs(collection(db, "pedidosDaSemana"));
-      ordersSnap.forEach(d => {
-        const orderData = d.data();
-        if (orderData.isNextWeek === true) batch.update(d.ref, { isNextWeek: false });
-        else batch.delete(d.ref);
-      });
-      await batch.commit();
-      showToast("A semana virou automaticamente!", "success");
+      if (await rotateWeek(menuData.targetRotationDate)) showToast("A semana virou automaticamente!", "success");
     } catch (error) { console.warn("Automação em pausa.", error); }
   }
 
   // turnWeek: virada manual
   async function turnWeek() {
-    const showCustomConfirm = global.showCustomConfirm;
-    showCustomConfirm("Tem certeza? O cardápio e os pedidos da 'Próxima Semana' substituirão integralmente a 'Semana Atual'.", async () => {
+    global.showCustomConfirm("Tem certeza? O cardápio e os pedidos da 'Próxima Semana' substituirão integralmente a 'Semana Atual'.", async () => {
       if (!global.auth.currentUser) return;
       const btn = document.getElementById('btn-turn-week');
-      btn.disabled = true; btn.innerHTML = '⏳ Atualizando...';
+      const label = btn.innerHTML;
+      btn.disabled = true; btn.textContent = 'Atualizando...';
       try {
-        const menuDocRef = global.getMenuDocRef();
-        const docSnap = await getDoc(menuDocRef);
-        const data = docSnap.exists ? docSnap.data() : {};
-        if (!data.nextMenuImageBase64) {
-          showToast("Não há cardápio da próxima semana para iniciar.", "error");
-          btn.disabled = false; btn.innerHTML = '🔄 Forçar Atualização de Semana'; return;
-        }
-        const batch = writeBatch(db);
-        const ordersSnap = await getDocs(collection(db, "pedidosDaSemana"));
-        ordersSnap.forEach(d => { if (d.data().isNextWeek === true) batch.update(d.ref, { isNextWeek: false }); else batch.delete(d.ref); });
-        batch.set(menuDocRef, {
-          menuImageBase64: data.nextMenuImageBase64,
-          holidays: data.nextHolidays || [],
-          menuText: data.nextMenuText || {},
-          recado: data.recado || '',
-          weekMonday: data.nextWeekMonday || null,
-          nextMenuImageBase64: '',
-          nextHolidays: [],
-          nextMenuText: {},
-          nextWeekMonday: null,
-          targetRotationDate: null
-        }, { merge: true });
-        await batch.commit();
-        showToast("Nova semana iniciada com sucesso!", "success");
-        setAdminTab(false);
-      } catch (error) { showToast("Falha ao iniciar a semana.", "error"); }
-      finally { btn.disabled = false; btn.innerHTML = '🔄 Forçar Atualização de Semana'; }
+        if (await rotateWeek()) {
+          showToast("Nova semana iniciada com sucesso!", "success");
+          setAdminTab(false);
+        } else showToast("Não há cardápio da próxima semana para iniciar.", "error");
+      } catch (error) { console.error('[virada]', error); showToast("Falha ao iniciar a semana. Nada foi mudado.", "error"); }
+      finally { btn.disabled = false; btn.innerHTML = label; }
     });
   }
 
   // clearCurrentOrders: apaga todos os pedidos da semana atual (nao-next)
   async function clearCurrentOrders() {
-    const showCustomConfirm = global.showCustomConfirm;
-    showCustomConfirm("⚠️ Atenção: Isso vai APAGAR TODOS os pedidos cadastrados na Semana Atual. Deseja continuar?", async () => {
+    global.showCustomConfirm("⚠️ Atenção: Isso vai APAGAR TODOS os pedidos cadastrados na Semana Atual. Deseja continuar?", async () => {
       if (!global.auth.currentUser) return;
-      const snap = await getDocs(collection(db, "pedidosDaSemana"));
-      const batch = writeBatch(db);
-      snap.forEach(d => { if (!d.data().isNextWeek) batch.delete(d.ref); });
-      await batch.commit();
-      showToast("Pedidos apagados com sucesso.", "success");
+      try {
+        const snap = await serverOrders();
+        const batch = writeBatch(db);
+        snap.forEach(d => { if (!d.data().isNextWeek) batch.delete(d.ref); });
+        await batch.commit();
+        showToast("Pedidos apagados com sucesso.", "success");
+      } catch (error) { console.error('[pedidos]', error); showToast("Não foi possível apagar. Confira a internet.", "error"); }
     });
   }
 
+  // Apaga o cardápio da próxima semana junto com os pedidos dela
+  async function deleteNextWeek() {
+    const snap = await serverOrders();
+    const batch = writeBatch(db);
+    batch.update(global.getMenuDocRef(), { nextMenuImageBase64: '', nextHolidays: [], nextWeekMonday: null, targetRotationDate: null, recado: '', nextMenuText: {}, 'aiDraft.next': null });
+    snap.forEach(d => { if (d.data().isNextWeek === true) batch.delete(d.ref); });
+    await batch.commit();
+  }
+
+  global.deleteNextWeek = deleteNextWeek;
   global.autoTurnWeek = autoTurnWeek;
   global.turnWeek = turnWeek;
   global.clearCurrentOrders = clearCurrentOrders;

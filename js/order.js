@@ -22,6 +22,8 @@
     const nameInput = document.getElementById('employeeName');
     if (!rgf || !auth.currentUser) { nameInput.value = ''; nameInput.placeholder = 'Preenchido automaticamente'; return false; }
     const show = (docSnap) => {
+      // Resposta atrasada de um RGF que já foi trocado: não põe o nome de um no pedido do outro
+      if (document.getElementById('employeeRGF').value.trim() !== rgf) return false;
       try {
         if (docSnap.exists) localStorage.setItem(NAME_KEY + rgf, docSnap.data().nome || '');
         else localStorage.removeItem(NAME_KEY + rgf);
@@ -39,6 +41,7 @@
       });
       return show(docSnap);
     } catch (error) {
+      if (document.getElementById('employeeRGF').value.trim() !== rgf) return false;
       // Sem internet e sem cache do banco: fica com o nome salvo neste aparelho
       nameInput.value = cachedEmployeeName(rgf);
       nameInput.placeholder = nameInput.value ? 'Preenchido automaticamente' : 'Erro';
@@ -82,7 +85,7 @@
       const snapshot = await fb.getCacheFirst(q, (fresh) => {
         if (document.getElementById('employeeRGF').value.trim() === rgf) showOrderState(fresh, rgf);
       });
-      showOrderState(snapshot, rgf);
+      if (document.getElementById('employeeRGF').value.trim() === rgf) showOrderState(snapshot, rgf);
     } catch (error) { console.error(error); }
   }
 
@@ -274,40 +277,77 @@
   }
 
   // ===== Envia pedido =====
+  // A tela só diz "Pedido enviado!" depois que o banco confirma. Sem internet (ou com sinal ruim) diz
+  // que ficou guardado no celular; se o banco recusar, volta para a revisão com as escolhas intactas.
+  const CONFIRM_WAIT_MS = 8000;
+
+  function showSuccess(st, sent) {
+    const name = st.tempOrderData.employeeName;
+    document.getElementById('confirmation-modal').classList.add('hidden');
+    document.getElementById('form-container').classList.add('hidden');
+    document.getElementById('success-message').classList.remove('hidden');
+    document.getElementById('success-message').classList.toggle('waiting', !sent);
+    document.getElementById('success-title').textContent = sent ? 'Pedido enviado!' : 'Pedido guardado no celular';
+    document.getElementById('success-text').textContent = sent
+      ? `Obrigado, ${name}. O seu pedido foi registrado com sucesso.`
+      : `${name}, o seu pedido ainda não chegou à cozinha. Ele será enviado sozinho quando a internet voltar: abra o app de novo com internet para conferir.`;
+    renderSuccessWeek(st);
+  }
+
   async function submitOrder() {
     const st = S();
-    if (!auth.currentUser) return;
+    if (!auth.currentUser || st.sendingOrder) return;
+    st.sendingOrder = true;
     const button = document.getElementById('submitOrder');
-    button.disabled = true; button.textContent = navigator.onLine ? 'A enviar...' : 'Salvando offline...';
+    const editButton = document.getElementById('btn-edit-wizard');
+    button.disabled = true; editButton.disabled = true;
+    button.textContent = 'Enviando...';
+    const order = { ...st.tempOrderData, isNextWeek: st.viewingNextWeek };
+    const refused = (error) => {
+      console.error('[pedido] recusado:', error);
+      document.getElementById('success-message').classList.add('hidden');
+      document.getElementById('form-container').classList.remove('hidden');
+      document.getElementById('confirmation-modal').classList.remove('hidden');
+      showToast('O pedido NÃO foi enviado. Toque em "Confirmar e enviar" de novo; se repetir, avise o encarregado.', 'error', 10000);
+    };
     try {
-      st.tempOrderData.isNextWeek = st.viewingNextWeek;
-      // O Firebase salva localmente de forma sincrona.
-      const orderPromise = fb.addDoc(fb.collection(global.db, "pedidosDaSemana"), st.tempOrderData);
-      // Avisa o ADM (com internet vai na hora; offline fica guardado e vai quando voltar)
-      const orderForNotify = { ...st.tempOrderData };
-      orderPromise.then(() => {
-        if (global.triggerOrderDoneNotification) global.triggerOrderDoneNotification(orderForNotify);
-      }).catch(() => {});
-      if (!navigator.onLine && global.triggerOrderDoneNotification) global.triggerOrderDoneNotification(orderForNotify);
-      document.getElementById('confirmation-modal').classList.add('hidden');
-      document.getElementById('form-container').classList.add('hidden');
-      document.getElementById('success-message').classList.remove('hidden');
-      renderSuccessWeek(st);
-      if (navigator.onLine) {
-        await orderPromise;
-        document.getElementById('success-text').textContent = `Obrigado, ${st.tempOrderData.employeeName}. O seu pedido foi registado com sucesso.`;
+      // O Firebase guarda no celular na hora e envia assim que houver internet
+      const sending = fb.addDoc(fb.collection(global.db, "pedidosDaSemana"), order);
+      const wait = navigator.onLine ? CONFIRM_WAIT_MS : 0;
+      const result = await Promise.race([
+        sending.then(() => 'sent'),
+        new Promise(r => setTimeout(() => r('waiting'), wait))
+      ]);
+      if (result === 'sent') {
+        if (global.triggerOrderDoneNotification) global.triggerOrderDoneNotification(order);
+        showSuccess(st, true);
         showToast("Pedido enviado com sucesso!", 'success');
-      } else {
-        document.getElementById('success-text').textContent = `Obrigado, ${st.tempOrderData.employeeName}. O seu pedido foi salvo no celular e será enviado automaticamente assim que houver internet.`;
-        showToast("Salvo offline!", 'info');
+        return;
       }
+      // Fica na fila (sobrevive a fechar o app); o aviso ao ADM vai junto quando o pedido chegar
+      if (global.triggerOrderDoneNotification) global.triggerOrderDoneNotification(order);
+      showSuccess(st, false);
+      sending.then(() => { showSuccess(st, true); showToast("Pedido enviado com sucesso!", 'success'); }, refused);
     } catch (error) {
-      showToast("Erro ao processar pedido.", 'error');
+      refused(error);
     } finally {
-      button.disabled = false; button.textContent = 'Confirmar e enviar';
+      st.sendingOrder = false;
+      button.disabled = false; editButton.disabled = false;
+      button.textContent = 'Confirmar e enviar';
     }
   }
 
+  // Outra pessoa neste aparelho: as escolhas de quem estava antes não podem ir no pedido dela
+  function resetOrderChoices() {
+    const st = S();
+    st.userChoices = [];
+    st.dayNotes = {};
+    st.currentDayIndex = -1;
+    st.todayOrder = null;
+    st.orderScreenAutoKey = null;
+  }
+
+  global.resetOrderChoices = resetOrderChoices;
   global.findEmployeeByRGF = findEmployeeByRGF;
   global.cachedEmployeeName = cachedEmployeeName;
   global.displayExistingOrder = displayExistingOrder;

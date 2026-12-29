@@ -56,4 +56,7 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   global.escapeHtml = escapeHtml;
+
+  // Texto para busca: sem acento e em minúsculas ("joao" acha "JOÃO")
+  global.foldText = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 })(window);

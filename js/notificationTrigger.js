@@ -36,8 +36,9 @@
 
   // ADM lancou cardapio -> todos os funcionarios
   global.triggerNewMenuNotification = async function (isNextWeek) {
-    try { await callNotifyEndpoint({ type: 'new_menu', isNextWeek: isNextWeek !== false }); }
-    catch (e) { console.warn('Aviso de cardapio novo falhou:', e); }
+    // Devolve se o aviso saiu, para o ADM não achar que todos foram avisados
+    try { const r = await callNotifyEndpoint({ type: 'new_menu', isNextWeek: isNextWeek !== false }); return !r.error; }
+    catch (e) { console.warn('Aviso de cardapio novo falhou:', e); return false; }
   };
 
   // Funcionario terminou o pedido -> ADM ("Fulano completou seu cardapio" e, se for o
@@ -49,7 +50,14 @@
     try { localStorage.setItem(PENDING_KEY, JSON.stringify(list)); } catch (e) {}
   }
 
+  let flushing = false;
   async function flushPendingOrderNotifications() {
+    if (flushing) return; // duas ao mesmo tempo mandavam o mesmo aviso em dobro
+    flushing = true;
+    try { await flushOnce(); } finally { flushing = false; }
+  }
+
+  async function flushOnce() {
     const pending = readPending();
     if (!pending.length || !navigator.onLine || !(auth && auth.currentUser)) return;
     const restantes = [];
@@ -62,6 +70,10 @@
         restantes.push(item);
       }
     }
+    // Pedido que entrou na fila durante o envio não pode ser perdido
+    const enviados = new Set(pending.map(p => `${p.rgf}|${p.isNextWeek}|${p.at}`));
+    const novos = readPending().filter(p => !enviados.has(`${p.rgf}|${p.isNextWeek}|${p.at}`));
+    restantes.push(...novos);
     writePending(restantes);
     if (restantes.length) setTimeout(flushPendingOrderNotifications, 60000);
   }

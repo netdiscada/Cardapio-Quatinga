@@ -19,9 +19,6 @@ html.dark { background-color: #000000; color: #f4f4f5; }
 .dark .modal-content { background-color: #09090b; border: 1px solid #27272a; color: #f4f4f5; }
 html:not(.dark) .modal-content { background-color: white; color: #1f2937; }
 
-#image-zoom-modal .modal-content { width: auto; max-width: 95%; padding: 0.5rem; background: none !important; box-shadow: none; border: none; }
-#zoomed-image { max-width: 90vw; max-height: 85vh; border-radius: 0.75rem; }
-
 input:read-only { cursor: not-allowed; }
 html:not(.dark) input:read-only { background-color: #f3f4f6; }
 .dark input:read-only { background-color: #18181b !important; color: #a1a1aa; border-color: #27272a; }

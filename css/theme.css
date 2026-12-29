@@ -437,6 +437,7 @@ html.dark .summary-row.holiday .summary-choice { color: #FDBA74; }
 .success-card.hidden { display: none; }
 .success-icon { width: 88px; height: 88px; }
 .success-icon svg { width: 44px; height: 44px; }
+.success-card.waiting .success-icon { background: var(--border); color: var(--muted); }
 .success-card h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; color: var(--text); }
 .success-card p { margin: 0; max-width: 320px; font-size: 15px; line-height: 1.5; color: var(--muted); }
 
@@ -745,7 +746,7 @@ html.dark .mini-icon.ok { background: #11331F; color: #86EFAC; }
 .btn-ghost.danger { color: #B91C1C; }
 html.dark .btn-ghost.danger { color: #FCA5A5; }
 #adm-hero-kicker { font-size: 12px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; opacity: 0.88; }
-#adm-hero-title { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.2; color: #FFFFFF !important; }
+#adm-hero #adm-hero-title { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.2; color: #FFFFFF !important; }
 #adm-hero-text { margin: 0; font-size: 14px; line-height: 1.45; opacity: 0.92; }
 .adm-mini { margin-bottom: 0; }
 

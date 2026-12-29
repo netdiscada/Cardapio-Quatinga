@@ -51,14 +51,18 @@
     const now = new Date();
     $('adm-date').textContent = `${DIAS[now.getDay()]}, ${now.getDate()} de ${MESES[now.getMonth()]}`;
     const data = st.currentMenuData || {};
-    const monday = data.weekMonday ? new Date(data.weekMonday) : global.__weekCalendar.mondayOf(now);
+    const stats = global.__adminStats;
+    // Os números são da semana escolhida em Pedidos: rótulo e datas têm que ser da mesma semana
+    const next = !!(stats ? stats.nextWeek : st.adminViewingNextWeek);
+    const monday = next ? (data.nextWeekMonday ? new Date(data.nextWeekMonday) : global.getNextMenuMonday(data))
+      : data.weekMonday ? new Date(data.weekMonday) : global.__weekCalendar.mondayOf(now);
+    $('adm-hero-kicker').textContent = next ? 'Próxima semana' : 'Esta semana';
     $('adm-hero-range').textContent = rangeOf(monday);
 
-    const stats = global.__adminStats;
     if (stats) {
       const faltam = stats.pending || [];
       $('adm-hero-title').textContent = stats.total ? `${stats.done} de ${stats.total} já pediram` : 'Nenhum funcionário cadastrado';
-      $('adm-hero-text').textContent = !faltam.length ? 'Todos fizeram o pedido desta semana.'
+      $('adm-hero-text').textContent = !faltam.length ? `Todos fizeram o pedido ${next ? 'da próxima semana' : 'desta semana'}.`
         : `Faltam: ${faltam.slice(0, 6).join(', ')}${faltam.length > 6 ? ` e mais ${faltam.length - 6}` : ''}.`;
       $('adm-orders-title').textContent = `${stats.done} de ${stats.total}`;
       $('adm-orders-sub').textContent = faltam.length ? `${faltam.length} ainda não pediram` : 'todos pediram';

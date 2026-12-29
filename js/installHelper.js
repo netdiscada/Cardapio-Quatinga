@@ -173,7 +173,7 @@
     try {
       if (navigator.permissions && navigator.permissions.query) {
         navigator.permissions.query({ name: 'notifications' }).then(status => {
-          status.onchange = () => { global.__pushStatus = permission(); refreshButtons(); if (global.renderHome) global.renderHome(); };
+          status.onchange = () => { global.__pushStatus = permission(); if (permission() === 'granted' && global.registerWebPush) global.registerWebPush(); refreshButtons(); if (global.renderHome) global.renderHome(); };
         }).catch(() => {});
       }
     } catch (e) { /* navegador sem esta consulta */ }

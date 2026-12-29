@@ -40,6 +40,10 @@
     return draft && draft.days && draft.sig === photoSig(targetImage(week)) ? draft : null;
   }
 
+  // A IA leu esta foto agora há pouco? Se não, os pratos digitados são de antes da troca
+  const readPhoto = { current: '', next: '' };
+  global.menuTextIsFromOtherPhoto = (photo) => hasDish(S().currentMenuData.nextMenuText) && readPhoto.next !== photoSig(photo);
+
   function dishList(days) {
     return weekDays.map(day => {
       const v = days[getDayId(day)] || {};
@@ -157,10 +161,14 @@
     if (global.renderAdminHome) global.renderAdminHome();
   }
 
-  async function fillWithAi() {
+  async function fillWithAi(confirmed) {
     const week = target;
     const original = targetImage(week);
     if (!original || (jobs[week] && jobs[week].running)) return;
+    if (confirmed !== true && typed[week] && hasDish(typed[week])) {
+      showCustomConfirm('Há pratos digitados e não salvos. A leitura da IA vai descartar esse texto. Continuar?', () => { target = week; fillWithAi(true); });
+      return;
+    }
     const job = jobs[week] = { running: true, t0: Date.now(), log: [] };
     const log = (text, kind = 'ok') => { job.log.push({ text, kind }); if (target === week) renderLog(); };
     const label = week === 'next' ? 'próxima semana' : 'semana atual';
@@ -195,6 +203,7 @@
       }
       applyLocal(week, saved, r.days, sig);
       if (saved === 'text') {
+        readPhoto[week] = sig;
         log('Salvo. Os funcionários já veem os pratos: confira.');
         if (week === 'next' && S().finalImageBase64) log('Falta salvar a foto da próxima semana.', 'bad');
         showToast(`IA leu e salvou a ${label}. Confira os pratos.`, 'success', 7000);

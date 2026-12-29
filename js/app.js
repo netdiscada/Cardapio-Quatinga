@@ -79,8 +79,9 @@
         showToast("Arquivo inválido. Envie uma imagem (JPG/PNG).", "error");
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        showToast("Imagem muito grande (máx 5MB).", "error");
+      // Foto da câmera passa fácil de 5 MB; ela é recortada e reduzida aqui antes de salvar
+      if (file.size > 30 * 1024 * 1024) {
+        showToast("Imagem muito grande (máx 30 MB).", "error");
         return;
       }
       const feedback = document.getElementById('uploadFeedback');
@@ -127,6 +128,7 @@
       if (event.target.files && event.target.files[0]) {
         handleFileSelection(event.target.files[0]);
       }
+      event.target.value = ''; // permite escolher a mesma foto de novo
     });
 
     if (resetBtn) {
@@ -194,6 +196,7 @@
               if (dimEl) dimEl.textContent = `${canvas.width} x ${canvas.height}px`;
               if (sizeEl) sizeEl.textContent = `${(compressedBlob.size / 1024).toFixed(0)} KB`;
               document.getElementById('uploadImageBtn').disabled = false;
+              document.getElementById('uploadImageBtn').textContent = 'Salvar Cardápio para a Próxima Semana';
               document.getElementById('cropper-modal').classList.add('hidden');
               st.cropperInstance.destroy(); st.cropperInstance = null;
               btn.disabled = false; btn.textContent = originalText; showToast("Imagem processada e pronta!", "success");
@@ -209,22 +212,28 @@
       try {
         if (!auth.currentUser) { showToast("Sessão expirada. Recarregue a página.", "error"); return; }
         if (!st.finalImageBase64) { showToast("Você precisa selecionar e recortar uma imagem primeiro.", "error"); return; }
+        // Sem internet o banco ficaria esperando para sempre, com o botão travado em "Salvando"
+        if (!navigator.onLine) { showToast("Sem internet. Conecte e toque em Salvar de novo.", "error"); return; }
         uploadBtn.disabled = true; uploadBtn.innerHTML = "⏳ Salvando no banco de dados...";
         // v3: feriados vem do calendario interativo (currentMenuData.nextHolidays)
-        let selectedHolidays = [];
-        if (st.currentMenuData && Array.isArray(st.currentMenuData.nextHolidays)) {
-          selectedHolidays = st.currentMenuData.nextHolidays;
-        } else {
-          selectedHolidays = Array.from(document.querySelectorAll('.holiday-checkbox:checked')).map(cb => cb.value);
-        }
+        const selectedHolidays = st.currentMenuData.nextHolidays || [];
+        const previous = st.currentMenuData.nextMenuImageBase64 || '';
+        const photo = st.finalImageBase64;
         // Semana do cardapio novo e virada automatica no sabado 00:00 antes dela (db.js)
         const nextMonday = global.getNextMenuMonday(st.currentMenuData);
         await fb.setDoc(global.getMenuDocRef(), { nextMenuImageBase64: st.finalImageBase64, nextHolidays: selectedHolidays, nextWeekMonday: nextMonday.getTime(), targetRotationDate: global.getRotationTime(nextMonday), recado: document.getElementById('proximaSemanaRecado')?.value?.trim() || '' }, { merge: true });
+        global.__recadoDirty = false;
         showToast("Cardápio da Próxima Semana salvo e disponível!", "success");
         document.getElementById('whatsapp-notification-container').classList.remove('hidden');
         // Avisa todos os funcionarios (push pelo Cloudflare Worker)
         if (global.triggerNewMenuNotification) {
-          global.triggerNewMenuNotification(true);
+          global.triggerNewMenuNotification(true).then((ok) => {
+            if (!ok) showToast('Cardápio salvo, mas o aviso aos funcionários NÃO saiu. Use "Avisar no WhatsApp".', 'error', 10000);
+          });
+        }
+        // Trocou a foto: os pratos digitados podem ser os da foto anterior
+        if (previous && previous !== photo && global.menuTextIsFromOtherPhoto && global.menuTextIsFromOtherPhoto(photo)) {
+          showToast('A foto mudou, mas os pratos digitados são de antes. Confira em "Cardápio digitado".', 'info', 10000);
         }
         st.finalImageBase64 = null; uploadBtn.innerHTML = "✅ Salvo com sucesso!";
       } catch (error) {
@@ -389,7 +398,15 @@
     const rgfInput = document.getElementById('employeeRGF');
     let rgfDebounceTimeout;
     if (rgfInput) {
+      let lastRgf = null;
+      rgfInput.addEventListener('focus', () => { lastRgf = rgfInput.value.trim(); });
       rgfInput.addEventListener('input', () => {
+        // Trocou de pessoa: nome e escolhas de quem estava antes saem na hora
+        if (rgfInput.value.trim() !== lastRgf) {
+          lastRgf = rgfInput.value.trim();
+          document.getElementById('employeeName').value = '';
+          global.resetOrderChoices();
+        }
         clearTimeout(rgfDebounceTimeout);
         rgfDebounceTimeout = setTimeout(async () => {
           global.__state.autoSwitchDone = false;
@@ -508,18 +525,16 @@
     document.getElementById('searchInput').addEventListener('input', () => renderOrdersTable(global.__state.allOrders));
 
     document.getElementById('generateReportBtn').addEventListener('click', generateAndShareReport);
+    document.getElementById('saveRecadoBtn').addEventListener('click', global.saveRecado);
+    document.getElementById('proximaSemanaRecado').addEventListener('input', () => { global.__recadoDirty = true; });
     document.getElementById('notifyWhatsAppBtn').addEventListener('click', handleWhatsAppNotification);
     document.getElementById('deleteNextWeekBtn')?.addEventListener('click', async () => {
       showCustomConfirm("⚠️ APAGAR o cardápio da próxima semana? Os funcionários deixam de ver o cardápio novo e TODOS os pedidos já feitos para a próxima semana serão apagados.", async () => {
         if (!auth.currentUser) return;
         const btn = document.getElementById('deleteNextWeekBtn');
-        btn.disabled = true; btn.textContent = "A apagar...";
+        btn.disabled = true; btn.textContent = "Apagando...";
         try {
-          await fb.updateDoc(global.getMenuDocRef(), { nextMenuImageBase64: '', nextHolidays: [], nextWeekMonday: null, targetRotationDate: null, recado: '', nextMenuText: {} });
-          const snap = await fb.getDocs(fb.collection(global.db, "pedidosDaSemana"));
-          const batch = fb.writeBatch(global.db);
-          snap.forEach(d => { if (d.data().isNextWeek === true) batch.delete(d.ref); });
-          await batch.commit();
+          await global.deleteNextWeek();
           showToast("Próxima semana apagada.", "success");
         } catch (error) { showToast("Erro ao apagar.", "error"); }
         finally { btn.disabled = false; btn.textContent = "🗑️ Apagar cardápio da próxima semana"; }

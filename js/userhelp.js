@@ -233,7 +233,7 @@
   }
   function fmtDateUser(iso) {
     if (!iso) return '—';
-    return new Date(iso).toLocaleDateString('pt-BR');
+    return String(iso).slice(0, 10).split('-').reverse().join('/');
   }
 
   function userRgfSetStatus(msg, type) {
@@ -245,65 +245,41 @@
       : 'text-green-600 dark:text-green-400');
   }
 
-  // ===== Busca 13º salário (folha de 13º) =====
+  // ===== Busca 13º salário (folhas próprias: "Adiantamento de 13.Salario" e "13.Salario") =====
+  // Sem folha de 13º no ano não mostra nada. (Antes usava a de janeiro ou dezembro no lugar, e o
+  // salário comum aparecia como se fosse o 13º.)
   async function fetchDecimoTerceiro(rgf, ano) {
     try {
-      const results = await global.Prefeitura.folhasDoAno(rgf, ano);
-      if (!results) return null;
-      const data = { results };
-      console.log('[13º] Folhas encontradas:', data.results.map(r => ({ tipo: r.tipo_folha, mes: r.mes, ano: r.ano, id: r.idfunselec })));
-      
-      // Procura folha de 13º (busca mais ampla)
-      const decimo = data.results.find(r => 
-        r.tipo_folha && (
-          r.tipo_folha.includes('13') || 
-          r.tipo_folha.toLowerCase().includes('decimo') || 
-          r.tipo_folha.toLowerCase().includes('décimo') ||
-          r.tipo_folha.toLowerCase().includes('decimo terceiro') ||
-          r.tipo_folha.toLowerCase().includes('13º') ||
-          r.tipo_folha.toLowerCase().includes('decimo terceiro salario')
-        )
-      );
-      
-      // Fallback: se não achou por tipo, tenta achar por mês (dezembro/janeiro costuma ser 13º)
-      if (!decimo) {
-        const candidatos = data.results.filter(r => r.mes === 12 || r.mes === 1);
-        if (candidatos.length > 0) {
-          console.log('[13º] Fallback: usando folha de dez/jan como candidato a 13º', candidatos);
-          // Pega a mais recente
-          candidatos.sort((a, b) => (b.ano * 12 + b.mes) - (a.ano * 12 + a.mes));
-          return await fetchDecimoTerceiroDetalhe(candidatos[0]);
-        }
-        return null;
-      }
-      
-      return await fetchDecimoTerceiroDetalhe(decimo);
+      const folhas = (await global.Prefeitura.folhasDoAno(rgf, ano)) || [];
+      const decimos = folhas.filter(r => /13|d[eé]cimo/i.test(r.tipo_folha || '')).sort((a, b) => a.mes - b.mes);
+      return (await Promise.all(decimos.map(fetchDecimoTerceiroDetalhe))).filter(Boolean);
     } catch (e) {
       console.error('[13º] Erro:', e);
-      return null;
+      return [];
     }
   }
 
   async function fetchDecimoTerceiroDetalhe(folha) {
     try {
+      const parcela = /adiantamento/i.test(folha.tipo_folha) ? '1ª parcela' : '2ª parcela';
       const verbas = await global.Prefeitura.detalheFolha(folha.idfunselec);
       if (verbas.length > 0) {
         const liquido = verbas.reduce((acc, v) => acc + (v.tipoVerba === 'Rendimentos' ? parseFloat(v.valorverba) : -parseFloat(v.valorverba)), 0);
-        return { competencia: `${MES_ABREV[(folha.mes || 1) - 1]}/${folha.ano}`, liquido, verbas };
+        return { competencia: `${parcela} · ${MES_ABREV[(folha.mes || 1) - 1]}/${folha.ano}`, liquido, verbas };
       }
-      return { competencia: `${MES_ABREV[(folha.mes || 1) - 1]}/${folha.ano}`, liquido: parseFloat(folha.liquido), verbas: [] };
+      return { competencia: `${parcela} · ${MES_ABREV[(folha.mes || 1) - 1]}/${folha.ano}`, liquido: parseFloat(folha.liquido), verbas: [] };
     } catch (e) {
       console.error('[13º] Erro ao buscar detalhe:', e);
       return null;
     }
   }
 
-  function userRgfRender(latest, verbas, decimo) {
+  function userRgfRender(latest, verbas, decimos) {
     const resultEl = document.getElementById('user-rgf-consult-result');
     if (!resultEl) return;
     const badge = latest.situacao === 'Ativo'
       ? '<span class="inline-block px-2 py-0.5 text-xs font-bold rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">Ativo</span>'
-      : `<span class="inline-block px-2 py-0.5 text-xs font-bold rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">${latest.situacao || 'Inativo'}</span>`;
+      : `<span class="inline-block px-2 py-0.5 text-xs font-bold rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">${esc(latest.situacao || 'Inativo')}</span>`;
     // Busca o adiantamento nas verbas de desconto
     const adiantamentoVerba = verbas && verbas.find(v => v.desnoverba && v.desnoverba.includes('ADIANTAMENTO'));
     const adiantamentoValor = adiantamentoVerba ? Math.abs(parseFloat(adiantamentoVerba.valorverba)) : 0;
@@ -311,14 +287,14 @@
     
     // Monta HTML do 13º se existir
     let decimoHtml = '';
-    if (decimo) {
-      decimoHtml = `
+    for (const decimo of decimos || []) {
+      decimoHtml += `
         <div class="rounded-xl border border-amber-200 dark:border-amber-800 overflow-hidden mt-3">
           <div class="bg-amber-500 px-4 py-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
                 <p class="text-white/80 text-[10px] font-semibold uppercase tracking-wide">13º Salário</p>
-                <h3 class="text-lg font-bold text-white leading-tight truncate">${decimo.competencia}</h3>
+                <h3 class="text-lg font-bold text-white leading-tight truncate">${esc(decimo.competencia)}</h3>
               </div>
             </div>
           </div>
@@ -333,19 +309,19 @@
         <div class="bg-blue-600 dark:bg-blue-500 px-4 py-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
-              <p class="text-white/80 text-[10px] font-semibold uppercase tracking-wide">Matrícula ${latest.matricula.split('/')[0]}</p>
-              <h3 class="text-lg font-bold text-white leading-tight truncate">${latest.nome}</h3>
+              <p class="text-white/80 text-[10px] font-semibold uppercase tracking-wide">Matrícula ${esc(latest.matricula.split('/')[0])}</p>
+              <h3 class="text-lg font-bold text-white leading-tight truncate">${esc(latest.nome)}</h3>
             </div>
             ${badge}
           </div>
         </div>
         <div class="p-4 space-y-2 bg-white dark:bg-zinc-900">
-          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Função</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${latest.cargo || '—'}</span></div>
-          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Local</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${latest.localtrabalho || '—'}</span></div>
-          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Secretaria</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${latest.secretaria || '—'}</span></div>
-          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Tipo Contrato</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${latest.tipocontrato || '—'}</span></div>
-          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Admissão</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${latest.dataadmissao ? new Date(latest.dataadmissao).toLocaleDateString('pt-BR') : '—'}</span></div>
-          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Horas Semanais</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${latest.horas_semanais ? latest.horas_semanais.replace('.', ',') + 'h' : '—'}</span></div>
+          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Função</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${esc(latest.cargo || '—')}</span></div>
+          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Local</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${esc(latest.localtrabalho || '—')}</span></div>
+          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Secretaria</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${esc(latest.secretaria || '—')}</span></div>
+          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Tipo Contrato</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${esc(latest.tipocontrato || '—')}</span></div>
+          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Admissão</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${esc(fmtDateUser(latest.dataadmissao))}</span></div>
+          <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Horas Semanais</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${latest.horas_semanais ? esc(String(latest.horas_semanais).replace('.', ',')) + 'h' : '—'}</span></div>
           <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Salário Base</span><span class="font-semibold text-gray-800 dark:text-gray-100 text-right">${fmtMoneyUser(latest.salariobase)}</span></div>
           <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Competência</span><span class="font-semibold text-gray-800 dark:text-gray-100">${MES_ABREV[(latest.mes || 1) - 1]}/${latest.ano}</span></div>
           <div class="flex justify-between gap-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Bruto</span><span class="font-bold text-green-700 dark:text-green-400">${fmtMoneyUser(latest.bruto)}</span></div>
@@ -357,7 +333,7 @@
     if (verbas && verbas.length > 0) {
       const rend = verbas.filter(v => v.tipoVerba === 'Rendimentos');
       const desc = verbas.filter(v => v.tipoVerba === 'Descontos');
-      const verbaRow = (v) => `<div class="flex justify-between gap-2 py-1 text-sm border-b border-gray-100 dark:border-zinc-800"><span class="text-gray-700 dark:text-gray-300 flex-1">${v.desnoverba}</span><span class="font-bold ${v.tipoVerba === 'Rendimentos' ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'} whitespace-nowrap">${v.tipoVerba === 'Rendimentos' ? '+' : '−'} ${fmtMoneyUser(Math.abs(parseFloat(v.valorverba)))}</span></div>`;
+      const verbaRow = (v) => `<div class="flex justify-between gap-2 py-1 text-sm border-b border-gray-100 dark:border-zinc-800"><span class="text-gray-700 dark:text-gray-300 flex-1">${esc(v.desnoverba)}</span><span class="font-bold ${v.tipoVerba === 'Rendimentos' ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'} whitespace-nowrap">${v.tipoVerba === 'Rendimentos' ? '+' : '−'} ${fmtMoneyUser(Math.abs(parseFloat(v.valorverba)))}</span></div>`;
       const totalR = rend.reduce((s, v) => s + Math.abs(parseFloat(v.valorverba)), 0);
       const totalD = desc.reduce((s, v) => s + Math.abs(parseFloat(v.valorverba)), 0);
       const liq = totalR - totalD;
@@ -367,7 +343,7 @@
         : '';
       html += `\n        <div class="rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4 mt-3">\n          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">\n            <h4 class="font-bold text-gray-800 dark:text-gray-100">Contracheque — ${MES_ABREV[(latest.mes || 1) - 1]}/${latest.ano}</h4>\n            <span class="text-xs text-gray-500 dark:text-gray-400 font-medium">fonte: portal da transparência</span>\n          </div>\n          <p class="text-xs font-bold text-gray-400 uppercase mb-1">Rendimentos</p>\n          ${rend.map(verbaRow).join('')}\n          <p class="text-xs font-bold text-gray-400 uppercase mt-4 mb-1">Descontos</p>\n          ${desc.map(verbaRow).join('')}\n          <div class="mt-4 pt-3 border-t-2 border-gray-200 dark:border-zinc-700 grid grid-cols-3 gap-2 text-center">\n            <div><p class="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase">Bruto</p><p class="font-bold text-green-700 dark:text-green-400 text-sm">${fmtMoneyUser(totalR)}</p></div>\n            <div><p class="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase">Descontos</p><p class="font-bold text-red-600 dark:text-red-400 text-sm">${fmtMoneyUser(totalD)}</p></div>\n            <div><p class="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase">Líquido</p><p class="font-bold text-blue-700 dark:text-blue-400 text-sm text-base">${fmtMoneyUser(liq)}</p></div>\n          </div>\n          ${notaAdiantamento}\n        </div>`;
     }
-    resultEl.innerHTML = html;
+    resultEl.innerHTML = html + decimoHtml;
   }
 
   async function handleUserRgfConsult(e) {
@@ -398,7 +374,7 @@
       if (tipo === 'matricula' || ehRGF) {
         // ===== BUSCA POR MATRÍCULA (certeza absoluta) =====
         await consultarPorRGF(rgf);
-      } else if (tipo === 'nome') {
+      } else if (++consulta && tipo === 'nome') {
         // ===== BUSCA POR NOME (múltiplos resultados) =====
         await consultarPorNome(termo);
       } else if (tipo === 'cargo') {
@@ -449,8 +425,11 @@
   }
 
   // ===== Consulta por RGF (único resultado, certeza absoluta) =====
+  let consulta = 0;
   async function consultarPorRGF(rgf) {
+    const vez = ++consulta; // resposta atrasada de outra consulta não pode trocar o que está na tela
     const results = await global.Prefeitura.folhasDoRgf(rgf, 8);
+    if (vez !== consulta) return;
     if (results.length === 0) {
       userRgfSetStatus('Nenhum registro encontrado para o RGF ' + rgf + '.', 'error');
       return;
@@ -460,14 +439,15 @@
 
     // Detalhe opcional: sem ele o resumo aparece mesmo assim
     const detalhe = await global.Prefeitura.detalheFolha(latest.idfunselec).catch(() => []);
+    if (vez !== consulta) return;
     const verbas = detalhe.length > 0 ? detalhe : null;
 
     userRgfRender(latest, verbas);
 
     // Busca 13º em background
-    const decimo = await fetchDecimoTerceiro(rgf, new Date().getFullYear());
-    if (decimo) {
-      userRgfRender(latest, verbas, decimo);
+    const decimos = await fetchDecimoTerceiro(rgf, new Date().getFullYear());
+    if (decimos.length && vez === consulta) {
+      userRgfRender(latest, verbas, decimos);
     }
   }
 
@@ -494,6 +474,29 @@
     const funcionarios = Array.from(porFuncionario.values());
     userRgfSetStatus(`${funcionarios.length} funcionário${funcionarios.length !== 1 ? 's' : ''} encontrado${funcionarios.length !== 1 ? 's' : ''} para "${termo}".`, 'success');
     userRgfRenderList(funcionarios);
+  }
+
+  function linhasFuncionarios(lista) {
+    return lista.map(f => `
+                  <tr class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer select-none rgf-list-row"
+                      data-rgf="${esc(f.matricula)}"
+                      data-nome="${esc(f.nome)}"
+                      data-cargo="${esc(f.cargo || '—')}"
+                      data-secretaria="${esc(f.secretaria || '—')}"
+                      data-situacao="${esc(f.situacao || '—')}"
+                      data-idfunselec="${esc(f.idfunselec || '')}">
+                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-mono font-medium text-gray-800 dark:text-gray-200">${esc(f.matricula)}</td>
+                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-bold text-gray-800 dark:text-gray-100">${esc(f.nome)}</td>
+                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${esc(f.cargo || '—')}</td>
+                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${esc(f.secretaria || '—')}</td>
+                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
+                      <span class="inline-block px-2 py-0.5 rounded text-xs font-bold ${f.situacao === 'Ativo' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'}">${esc(f.situacao || '—')}</span>
+                    </td>
+                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
+                      <button class="px-3 py-1 bg-blue-600 dark:bg-blue-500 text-white text-xs font-bold rounded hover:bg-blue-700 dark:hover:bg-blue-400">Selecionar</button>
+                    </td>
+                  </tr>
+    `).join('');
   }
 
   // ===== Renderiza tabela de funcionários encontrados por nome =====
@@ -527,26 +530,7 @@
                 </tr>
               </thead>
               <tbody id="user-rgf-tabela-corpo">
-                ${funcionarios.map(f => `
-                  <tr class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer select-none rgf-list-row"
-                      data-rgf="${f.matricula}"
-                      data-nome="${f.nome}"
-                      data-cargo="${f.cargo || '—'}"
-                      data-secretaria="${f.secretaria || '—'}"
-                      data-situacao="${f.situacao || '—'}"
-                      data-idfunselec="${f.idfunselec || ''}">
-                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-mono font-medium text-gray-800 dark:text-gray-200">${f.matricula}</td>
-                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-bold text-gray-800 dark:text-gray-100">${f.nome}</td>
-                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${f.cargo || '—'}</td>
-                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${f.secretaria || '—'}</td>
-                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
-                      <span class="inline-block px-2 py-0.5 rounded text-xs font-bold ${f.situacao === 'Ativo' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'}">${f.situacao || '—'}</span>
-                    </td>
-                    <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
-                      <button class="px-3 py-1 bg-blue-600 dark:bg-blue-500 text-white text-xs font-bold rounded hover:bg-blue-700 dark:hover:bg-blue-400">Selecionar</button>
-                    </td>
-                  </tr>
-                `).join('')}
+                ${linhasFuncionarios(funcionarios)}
               </tbody>
             </table>
           </div>
@@ -556,19 +540,7 @@
     `;
     resultEl.innerHTML = html;
 
-    // Bind nos botões de selecionar
-    resultEl.querySelectorAll('.rgf-list-row button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const row = btn.closest('.rgf-list-row');
-        // Pega só a parte antes do "/" : "22823/0" -> "22823"
-        const rgf = row.dataset.rgf.split('/')[0].replace(/\D/g, '');
-        const nome = row.dataset.nome || '';
-        const input = document.getElementById('user-rgf-consult-input');
-        if (input) input.value = rgf;
-        // Carrega direto os dados do funcionário selecionado
-        consultarPorRGF(rgf);
-      });
-    });
+    _bindRowButtons(document.getElementById('user-rgf-tabela-corpo'));
 
     // Bind do refinamento local da tabela (filtra sem chamar a API)
     const filtroLocalInput = document.getElementById('user-rgf-filtro-local');
@@ -576,56 +548,10 @@
     const contadorEl = document.getElementById('user-rgf-filtro-contador');
     if (filtroLocalInput && tbody) {
       filtroLocalInput.addEventListener('input', () => {
-        const texto = filtroLocalInput.value.toLowerCase().trim();
-        if (!texto) {
-          tbody.innerHTML = window.__rgfFiltroLista.map(f => `
-            <tr class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer select-none rgf-list-row"
-                data-rgf="${f.matricula}"
-                data-nome="${f.nome}"
-                data-cargo="${f.cargo || '—'}"
-                data-secretaria="${f.secretaria || '—'}"
-                data-situacao="${f.situacao || '—'}"
-                data-idfunselec="${f.idfunselec || ''}">
-              <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-mono font-medium text-gray-800 dark:text-gray-200">${f.matricula}</td>
-              <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-bold text-gray-800 dark:text-gray-100">${f.nome}</td>
-              <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${f.cargo || '—'}</td>
-              <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${f.secretaria || '—'}</td>
-              <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
-                <span class="inline-block px-2 py-0.5 rounded text-xs font-bold ${f.situacao === 'Ativo' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'}">${f.situacao || '—'}</span>
-              </td>
-              <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
-                <button class="px-3 py-1 bg-blue-600 dark:bg-blue-500 text-white text-xs font-bold rounded hover:bg-blue-700 dark:hover:bg-blue-400">Selecionar</button>
-              </td>
-            </tr>
-          `).join('');
-          if (contadorEl) contadorEl.textContent = window.__rgfFiltroLista.length + ' resultado' + (window.__rgfFiltroLista.length !== 1 ? 's' : '');
-          _bindRowButtons(tbody);
-          return;
-        }
-        const filtrados = window.__rgfFiltroLista.filter(f => {
-          const campo = (f.matricula || '') + ' ' + (f.nome || '') + ' ' + (f.cargo || '') + ' ' + (f.secretaria || '') + ' ' + (f.situacao || '');
-          return campo.toLowerCase().includes(texto);
-        });
-        tbody.innerHTML = filtrados.map(f => `
-          <tr class="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer select-none rgf-list-row"
-              data-rgf="${f.matricula}"
-              data-nome="${f.nome}"
-              data-cargo="${f.cargo || '—'}"
-              data-secretaria="${f.secretaria || '—'}"
-              data-situacao="${f.situacao || '—'}"
-              data-idfunselec="${f.idfunselec || ''}">
-            <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-mono font-medium text-gray-800 dark:text-gray-200">${f.matricula}</td>
-            <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 font-bold text-gray-800 dark:text-gray-100">${f.nome}</td>
-            <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${f.cargo || '—'}</td>
-            <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800 text-gray-600 dark:text-gray-400 truncate max-w-[150px]">${f.secretaria || '—'}</td>
-            <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
-              <span class="inline-block px-2 py-0.5 rounded text-xs font-bold ${f.situacao === 'Ativo' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'}">${f.situacao || '—'}</span>
-            </td>
-            <td class="px-3 py-2 border-b border-gray-100 dark:border-zinc-800">
-              <button class="px-3 py-1 bg-blue-600 dark:bg-blue-500 text-white text-xs font-bold rounded hover:bg-blue-700 dark:hover:bg-blue-400">Selecionar</button>
-            </td>
-          </tr>
-        `).join('');
+        const texto = global.foldText(filtroLocalInput.value);
+        const filtrados = window.__rgfFiltroLista.filter(f =>
+          global.foldText([f.matricula, f.nome, f.cargo, f.secretaria, f.situacao].join(' ')).includes(texto));
+        tbody.innerHTML = linhasFuncionarios(filtrados);
         if (contadorEl) contadorEl.textContent = filtrados.length + ' resultado' + (filtrados.length !== 1 ? 's' : '');
         _bindRowButtons(tbody);
       });
@@ -640,7 +566,7 @@
         const rgf = row.dataset.rgf.split('/')[0].replace(/\D/g, '');
         const input = document.getElementById('user-rgf-consult-input');
         if (input) input.value = rgf;
-        consultarPorRGF(rgf);
+        consultarPorRGF(rgf).catch((err) => userRgfSetStatus('Erro na consulta: ' + err.message, 'error'));
       });
     });
   }

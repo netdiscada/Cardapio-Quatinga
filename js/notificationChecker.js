@@ -57,38 +57,38 @@
     }
   }
 
-  // Lembrete para funcionário: a cada 15 min avisa se não fez pedido da semana atual
+  // Lembrete para funcionário com o app aberto: uma vez por dia, só para quem não pediu a semana
+  // atual e não está de férias (no dia do lançamento, quem cobra é o Worker, por push)
+  const REMINDER_KEY = 'lastOrderReminder';
   async function checkEmployeeReminder() {
     try {
-      const rgf = checkerState.employeeRGF;
+      const rgf = (document.getElementById('employeeRGF')?.value || '').trim();
       if (!rgf) return;
-
-      // Controle de tempo primeiro: confere no máximo a cada 15 min (antes buscava os
-      // pedidos e o cardápio, com a foto, a cada 30 s, mesmo de quem já tinha pedido)
       const now = Date.now();
       if (now - (checkerState.lastCheckTime || 0) < 15 * 60 * 1000) return;
+      const today = rgf + '|' + new Date().toDateString();
+      if (localStorage.getItem(REMINDER_KEY) === today) return;
 
       // Tem cardápio da semana atual? (já está na memória, vindo do listener do cardápio)
       const menu = (global.__state && global.__state.currentMenuData) || {};
       if (!menu.menuImageBase64) return;
       checkerState.lastCheckTime = now;
 
-      // Verifica se já fez pedido da semana atual (não nextWeek)
-      const q = fb.query(
+      const employee = await fb.getDoc(fb.doc(global.db, 'funcionarios', rgf));
+      if (!employee.exists || employee.data().emFerias) return;
+
+      const snap = await fb.getDocs(fb.query(
         fb.collection(global.db, 'pedidosDaSemana'),
         fb.where('employeeRGF', '==', rgf),
         fb.where('isNextWeek', '==', false)
-      );
-      const snap = await fb.getDocs(q);
-
-      // Se já fez pedido, não lembra
+      ));
       if (!snap.empty) return;
 
-      // Mostra lembrete
+      localStorage.setItem(REMINDER_KEY, today);
       showLocalNotification(
         '⏰ Lembrete: Faça seu pedido!',
         'O cardápio desta semana está disponível. Não esqueça de escolher seus pratos!',
-        { type: 'reminder', tag: 'reminder-' + Date.now() }
+        { action: 'order', isNextWeek: 'false', tag: 'reminder' }
       );
     } catch (e) { console.warn('checkEmployeeReminder error:', e); }
   }
@@ -131,4 +131,5 @@
 
   // Exposição para debug
   global.__notificationChecker = checkerState;
+  global.__checkEmployeeReminder = checkEmployeeReminder; // usado em tests/test_fluxo.js
 })(window);

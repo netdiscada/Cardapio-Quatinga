@@ -86,6 +86,9 @@
         }
       }
       if (global.renderMenuTextEditor) global.renderMenuTextEditor();
+      // Recado salvo aparece no campo (antes ele abria vazio e salvar a foto apagava o recado)
+      const recadoInput = document.getElementById('proximaSemanaRecado');
+      if (recadoInput && !global.__recadoDirty) recadoInput.value = st.currentMenuData.recado || '';
       if (global.renderAdminHome) global.renderAdminHome();
 
       if (scheduledDateSpan) {
@@ -95,9 +98,6 @@
         } else { scheduledDateSpan.textContent = ''; }
       }
 
-      // Renderiza checkboxes de feriados (para compatibilidade com código legado)
-      renderHolidayCheckboxes();
-      
       // Renderiza calendário interativo de feriados (NOVO v3)
       renderHolidayCalendar();
 
@@ -175,7 +175,7 @@
       snapshot.forEach(doc => {
         const employee = doc.data();
         const away = !!employee.emFerias;
-        html += `<div class="emp-row${away ? ' away' : ''}" data-search="${esc((doc.id + ' ' + employee.nome).toLowerCase())}">
+        html += `<div class="emp-row${away ? ' away' : ''}" data-search="${esc(global.foldText(doc.id + ' ' + employee.nome))}">
           <span class="identity-avatar">${esc(initials(employee.nome))}</span>
           <span class="emp-info"><strong>${esc(employee.nome)}</strong><span>RGF ${esc(doc.id)}${away ? ' · <b>de férias</b>' : ''}</span></span>
           <button type="button" data-id="${esc(doc.id)}" data-away="${away}" class="vacation-employee-btn btn-ghost" aria-pressed="${away}">${away ? 'Voltou' : 'Férias'}</button>
@@ -221,7 +221,11 @@
     const rgf = rgfInput.value.trim();
     const nome = nameInput.value.trim();
     if (!rgf || !nome) { showToast("Preencha o RGF e o Nome.", 'error'); return; }
+    if (rgf.includes('/')) { showToast("Digite o RGF só com números.", 'error'); return; }
     try {
+      // RGF repetido trocava o nome de quem já existia (e apagava as férias) sem avisar
+      const existing = await fb.getDoc(fb.doc(db, "funcionarios", rgf));
+      if (existing.exists) { showToast(`O RGF ${rgf} já é de ${existing.data().nome}. Use Editar na lista.`, 'error', 7000); return; }
       await fb.setDoc(fb.doc(db, "funcionarios", rgf), { nome });
       showToast("Funcionário adicionado!", 'success');
       rgfInput.value = '';
@@ -231,7 +235,7 @@
   }
 
   function handleDeleteEmployee(rgf, name) {
-    showCustomConfirm(`Tem a certeza que deseja excluir ${name}?`, async () => {
+    showCustomConfirm(`Tem certeza que deseja excluir ${name}?`, async () => {
       if (!auth.currentUser) return;
       try {
         await fb.deleteDoc(fb.doc(db, "funcionarios", rgf));
@@ -288,53 +292,6 @@
   // ===== Relatorio publico (modal pre-visualizacao) =====
   async function openPublicReportModal() {
     return openWeekPdf();
-    // (pré-visualização antiga em HTML mantida abaixo só como referência; não é mais usada)
-    const st = S();
-    if (!auth.currentUser) return;
-    const container = document.getElementById('public-report-content');
-    container.innerHTML = '<p class="text-center text-gray-500 font-medium py-10">A carregar os dados da semana...</p>';
-    document.getElementById('public-report-modal').classList.remove('hidden');
-    try {
-      const q = fb.query(fb.collection(db, "pedidosDaSemana"), fb.where("isNextWeek", "==", st.viewingNextWeek));
-      const snapshot = await fb.getDocs(q);
-      const latestOrdersMap = new Map();
-      snapshot.forEach(doc => {
-        const orderData = doc.data();
-        if (orderData.employeeRGF) {
-          const timestamp = orderData.timestamp ? fb.safeToMillis(orderData.timestamp) : 0;
-          if (!latestOrdersMap.has(orderData.employeeRGF) || timestamp > latestOrdersMap.get(orderData.employeeRGF).timestamp) {
-            latestOrdersMap.set(orderData.employeeRGF, { doc: doc, timestamp: timestamp });
-          }
-        }
-      });
-      const orders = Array.from(latestOrdersMap.values()).map(item => item.doc).sort((a, b) => a.data().employeeName.localeCompare(b.data().employeeName));
-      if (orders.length === 0) {
-        container.innerHTML = '<p class="text-center text-gray-500 font-bold py-10">Ainda não existem pedidos registados para esta semana.</p>';
-        return;
-      }
-      const holidays = st.viewingNextWeek ? (st.currentMenuData.nextHolidays || []) : (st.currentMenuData.holidays || []);
-      let html = `<div style="background-color: white; color: black; padding: 20px; min-width: 700px; font-family: 'Plus Jakarta Sans', sans-serif;"><h1 style="font-size: 18pt; text-align: center; margin-bottom: 15px; font-weight: 700;">Cardápio Quatinga</h1>`;
-      weekDays.forEach(day => {
-        const dayId = getDayId(day);
-        if (holidays.includes(dayId)) return;
-        let tableHTML = `<div style="margin-bottom: 12px; page-break-inside: avoid;"><table style="width: 100%; border-collapse: collapse; font-size: 9pt;"><thead><tr><th style="border: 1px solid #999; padding: 5px; text-align: left; background-color: #f3f4f6; font-weight: 700; width: 15%;">RGF</th><th style="border: 1px solid #999; padding: 5px; text-align: left; background-color: #f3f4f6; font-weight: 700; width: 60%;">NOME</th><th style="border: 1px solid #999; padding: 5px; text-align: left; background-color: #f3f4f6; font-weight: 700; width: 25%;">${day}</th></tr></thead><tbody>`;
-        const dailyOrders = orders.filter(orderDoc => { const data = orderDoc.data(); return data[dayId] && data[dayId] !== 'FERIADO'; });
-        dailyOrders.forEach(orderDoc => {
-          const order = orderDoc.data();
-          let choice = (order[dayId] || '').toUpperCase();
-          const notes = order[`${dayId}_notes`];
-          let choiceHTML = esc(choice);
-          if (choice === 'PRATO PRINCIPAL') choiceHTML = 'PRATO';
-          if (choice === 'OPÇÃO') choiceHTML = 'OPÇÃO';
-          if (notes) choiceHTML += ` <span style="font-style: italic; font-weight: 400;">(${esc(notes)})</span>`;
-          tableHTML += `<tr><td style="border: 1px solid #999; padding: 5px; text-align: left; font-weight: 400;">${esc(order.employeeRGF || 'N/A')}</td><td style="border: 1px solid #999; padding: 5px; text-align: left; font-weight: 600;">${esc(order.employeeName)}</td><td style="border: 1px solid #999; padding: 5px; text-align: left; font-weight: 400;">${choiceHTML}</td></tr>`;
-        });
-        tableHTML += '</tbody></table></div>';
-        html += tableHTML;
-      });
-      html += '</div>';
-      container.innerHTML = html;
-    } catch (error) { container.innerHTML = '<p class="text-center text-red-500 font-bold py-10">Ocorreu um erro ao carregar o relatório.</p>'; }
   }
 
   // ===== Monta o PDF oficial (o mesmo que o ADM manda ao encarregado) =====
@@ -614,9 +571,29 @@
     }
   }
 
+  // ===== Recado para os funcionários =====
+  // Salva só o recado: não mexe na foto e não manda aviso para ninguém
+  async function saveRecado() {
+    const btn = document.getElementById('saveRecadoBtn');
+    const text = document.getElementById('proximaSemanaRecado').value.trim();
+    if (!navigator.onLine) { showToast('Sem internet. O recado não foi salvo.', 'error'); return; }
+    btn.disabled = true;
+    try {
+      await fb.setDoc(global.getMenuDocRef(), { recado: text }, { merge: true });
+      global.__recadoDirty = false;
+      showToast(text ? 'Recado salvo. Já aparece para os funcionários.' : 'Recado retirado.', 'success');
+    } catch (error) {
+      console.error('[recado]', error);
+      showToast('Não foi possível salvar o recado.', 'error');
+    } finally { btn.disabled = false; }
+  }
+  global.saveRecado = saveRecado;
+
   // ===== Notificacao WhatsApp =====
+  const SITE_URL = 'https://netdiscada.github.io/Cardapio-Quatinga/';
   function handleWhatsAppNotification() {
-    const message = `O cardápio da próxima semana já está disponível! ✨ Faça o seu pedido com antecedência: ${window.location.href}`;
+    // No APK o endereço da página é https://localhost, que não abre para ninguém: manda sempre o site
+    const message = `O cardápio da próxima semana já está disponível! ✨ Faça o seu pedido com antecedência: ${SITE_URL}`;
     const encodedMessage = encodeURIComponent(message);
     window.open(`https://api.whatsapp.com/send?text=${encodedMessage}`, '_blank');
   }
@@ -688,6 +665,13 @@
     });
   }
 
+  function saveHolidays(days) {
+    fb.setDoc(global.getMenuDocRef(), { nextHolidays: days }, { merge: true }).catch((err) => {
+      console.error('[Feriados] não salvou:', err);
+      showToast('O feriado não foi salvo. Confira a internet e toque de novo.', 'error', 6000);
+    });
+  }
+
   function bindHolidayCalendarHandlers() {
     const calendarContainer = document.getElementById('holidayCalendar');
     if (!calendarContainer) return;
@@ -703,6 +687,8 @@
       // nesta semana (senão um feriado desmarcado de propósito voltava sozinho)
       const weekKey = dates[1].toDateString();
       if (st.holidaysEditedWeek === weekKey) return;
+      // Cardápio já lançado: vale o que foi salvo (senão a tela mostrava feriado que não está no banco)
+      if (st.currentMenuData.nextMenuImageBase64) return;
       if (!st.currentMenuData.nextHolidays || st.currentMenuData.nextHolidays.length === 0) {
         const autoHolidays = [];
         // dates.slice(1, 6) = seg, ter, qua, qui, sex da próxima semana
@@ -749,11 +735,7 @@
       }
       renderHolidayCalendar();
       // Persiste no Firestore
-      try {
-        fb.setDoc(global.getMenuDocRef(), { nextHolidays: holidays }, { merge: true });
-      } catch (err) {
-        console.log('[Feriados] Erro ao persistir nextHolidays:', err);
-      }
+      saveHolidays(holidays);
     });
 
     // Botões de seleção rápida
@@ -767,11 +749,7 @@
         const weekdays = ['segundafeira', 'tercafeira', 'quartafeira', 'quintafeira', 'sextafeira'];
         st.currentMenuData.nextHolidays = weekdays;
         renderHolidayCalendar();
-        try {
-          fb.setDoc(global.getMenuDocRef(), { nextHolidays: weekdays }, { merge: true });
-        } catch (err) {
-          console.log('[Feriados] Erro ao persistir Dias Úteis:', err);
-        }
+        saveHolidays(weekdays);
       });
     }
 
@@ -781,11 +759,7 @@
         st.holidaysEditedWeek = getNextWeekDates()[1].toDateString(); // escolha manual: nao re-preseleciona
         st.currentMenuData.nextHolidays = [];
         renderHolidayCalendar();
-        try {
-          fb.setDoc(global.getMenuDocRef(), { nextHolidays: [] }, { merge: true });
-        } catch (err) {
-          console.log('[Feriados] Erro ao persistir Limpar:', err);
-        }
+        saveHolidays([]);
       });
     }
   }
@@ -796,25 +770,11 @@
     if (!searchInput) return;
     
     searchInput.addEventListener('input', (e) => {
-      const searchTerm = e.target.value.toLowerCase();
+      const searchTerm = global.foldText(e.target.value);
       const container = document.getElementById('employee-list-container');
       container.querySelectorAll('.emp-row').forEach(row => {
         row.style.display = row.dataset.search.includes(searchTerm) ? '' : 'none';
       });
-    });
-  }
-
-  // ===== Checkboxes legados (para compatibilidade) =====
-  function renderHolidayCheckboxes() {
-    const st = S();
-    const container = document.getElementById('holiday-selector');
-    if (!container) return;
-    container.innerHTML = '';
-    const savedNextHolidays = st.currentMenuData.nextHolidays || [];
-    weekDays.forEach(day => {
-      const dayId = getDayId(day);
-      const isChecked = savedNextHolidays.includes(dayId) ? 'checked' : '';
-      container.innerHTML += `<label class="flex items-center space-x-2 cursor-pointer select-none bg-white dark:bg-slate-800 p-2 rounded shadow-sm border border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 transition"><input type="checkbox" value="${dayId}" class="holiday-checkbox w-5 h-5 text-orange-500 rounded focus:ring-orange-500" ${isChecked}><span class="text-gray-700 dark:text-slate-300 font-bold">${day}</span></label>`;
     });
   }
 
@@ -827,8 +787,8 @@
   }
   function fmtDateBR(iso) {
     if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleDateString('pt-BR');
+    // Só a data, sem fuso: '2010-05-03T00:00' não pode virar 02/05
+    return String(iso).slice(0, 10).split('-').reverse().join('/');
   }
   const MES_ABREV = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -846,7 +806,7 @@
     if (!resultEl) return;
     const situacaoBadge = latest.situacao === 'Ativo'
       ? '<span class="inline-block px-2 py-0.5 text-xs font-bold rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">Ativo</span>'
-      : `<span class="inline-block px-2 py-0.5 text-xs font-bold rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">${latest.situacao || 'Inativo'}</span>`;
+      : `<span class="inline-block px-2 py-0.5 text-xs font-bold rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">${esc(latest.situacao || 'Inativo')}</span>`;
 
     // Cartao principal
     resultEl.innerHTML = `
@@ -854,21 +814,21 @@
         <div class="bg-blue-600 dark:bg-blue-500 px-5 py-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p class="text-white/80 text-xs font-semibold uppercase tracking-wide">Matrícula ${latest.matricula}</p>
-              <h3 class="text-xl font-bold text-white leading-tight">${latest.nome}</h3>
+              <p class="text-white/80 text-xs font-semibold uppercase tracking-wide">Matrícula ${esc(latest.matricula)}</p>
+              <h3 class="text-xl font-bold text-white leading-tight">${esc(latest.nome)}</h3>
             </div>
             ${situacaoBadge}
           </div>
         </div>
         <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 bg-white dark:bg-zinc-900">
-          <div><p class="text-xs font-bold text-gray-400 uppercase">Função</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${latest.cargo || '—'}</p></div>
-          <div><p class="text-xs font-bold text-gray-400 uppercase">Local de Trabalho</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${latest.localtrabalho || '—'}</p></div>
-          <div><p class="text-xs font-bold text-gray-400 uppercase">Secretaria</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${latest.secretaria || '—'}</p></div>
-          <div><p class="text-xs font-bold text-gray-400 uppercase">Tipo de Contrato</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${latest.tipocontrato || '—'}</p></div>
+          <div><p class="text-xs font-bold text-gray-400 uppercase">Função</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${esc(latest.cargo || '—')}</p></div>
+          <div><p class="text-xs font-bold text-gray-400 uppercase">Local de Trabalho</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${esc(latest.localtrabalho || '—')}</p></div>
+          <div><p class="text-xs font-bold text-gray-400 uppercase">Secretaria</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${esc(latest.secretaria || '—')}</p></div>
+          <div><p class="text-xs font-bold text-gray-400 uppercase">Tipo de Contrato</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${esc(latest.tipocontrato || '—')}</p></div>
           <div><p class="text-xs font-bold text-gray-400 uppercase">Admissão</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${fmtDateBR(latest.dataadmissao)}</p></div>
-          <div><p class="text-xs font-bold text-gray-400 uppercase">Horas Semanais</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${latest.horas_semanais ? latest.horas_semanais.replace('.', ',') + 'h' : '—'}</p></div>
+          <div><p class="text-xs font-bold text-gray-400 uppercase">Horas Semanais</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${latest.horas_semanais ? esc(String(latest.horas_semanais).replace('.', ',')) + 'h' : '—'}</p></div>
           <div><p class="text-xs font-bold text-gray-400 uppercase">Salário Base</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${fmtMoney(latest.salariobase)}</p></div>
-          <div><p class="text-xs font-bold text-gray-400 uppercase">Última competência</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${MES_ABREV[(latest.mes || 1) - 1]}/${latest.ano || '—'} · ${latest.tipo_folha || ''}</p></div>
+          <div><p class="text-xs font-bold text-gray-400 uppercase">Última competência</p><p class="font-semibold text-gray-800 dark:text-gray-100 text-sm">${MES_ABREV[(latest.mes || 1) - 1]}/${esc(latest.ano || '—')} · ${esc(latest.tipo_folha || '')}</p></div>
         </div>
       </div>`;
 
@@ -886,7 +846,7 @@
         : '';
       const verbaRow = (v) => `
         <div class="flex justify-between items-center gap-2 py-1.5 border-b border-gray-100 dark:border-zinc-800">
-          <span class="text-sm text-gray-700 dark:text-gray-300 flex-1">${v.desnoverba}</span>
+          <span class="text-sm text-gray-700 dark:text-gray-300 flex-1">${esc(v.desnoverba)}</span>
           <span class="text-sm font-bold ${v.tipoVerba === 'Rendimentos' ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'} whitespace-nowrap">${v.tipoVerba === 'Rendimentos' ? '+' : '−'} ${fmtMoney(Math.abs(parseFloat(v.valorverba)))}</span>
         </div>`;
       resultEl.innerHTML += `
@@ -973,7 +933,6 @@
   global.renderHolidayCalendar = renderHolidayCalendar;
   global.bindHolidayCalendarHandlers = bindHolidayCalendarHandlers;
   global.bindEmployeeSearchHandler = bindEmployeeSearchHandler;
-  global.renderHolidayCheckboxes = renderHolidayCheckboxes;
   global.bindRgfConsultHandler = bindRgfConsultHandler;
 
   // ===== Helpers para PDF =====
@@ -1037,7 +996,7 @@
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 30000); // apagar na hora cancelava o download em alguns celulares
     showToast("PDF baixado! Abra na pasta Downloads.", "success");
   }
 

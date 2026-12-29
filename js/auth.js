@@ -34,6 +34,8 @@
       let msg = "Email ou senha incorretos.";
       if (error.code === 'auth/unauthorized-domain') msg = `Bloqueado! Adicione este domínio no Firebase (Authentication -> Settings -> Authorized Domains).`;
       else if (error.code === 'auth/invalid-credential') msg = "E-mail ou senha incorretos.";
+      else if (error.code === 'auth/network-request-failed') msg = 'Sem internet. Confira a conexão e tente de novo.';
+      else if (error.code === 'auth/too-many-requests') msg = 'Muitas tentativas. Espere alguns minutos e tente de novo.';
       showToast(msg, 'error', 6000);
     }
     finally { st.isLoggingInAsAdmin = false; btn.disabled = false; btn.textContent = 'Entrar'; }

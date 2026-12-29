@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cardapio-v38';
+const CACHE_NAME = 'cardapio-v39';
 
 // ===== Notificacoes do site (Firebase Cloud Messaging) =====
 // Com o site fechado o FCM mostra a notificacao sozinho e, no clique, abre o link
@@ -70,10 +70,26 @@ const CORE_ASSETS = [
   './js/app.js'
 ];
 
+// Bibliotecas que não mudam: guardadas na instalação, para o site abrir sem internet já na segunda visita
+const VENDOR_ASSETS = [
+  './vendor/firebase-app-compat.js',
+  './vendor/firebase-firestore-compat.js',
+  './vendor/firebase-auth-compat.js',
+  './vendor/firebase-messaging-compat.js',
+  './vendor/browser-image-compression.js',
+  './vendor/cropper.min.css',
+  './vendor/cropper.min.js',
+  './vendor/jspdf.umd.min.js',
+  './vendor/jspdf.plugin.autotable.min.js',
+  './vendor/fonts/fonts.css',
+  './vendor/fonts/Fraunces-latin.woff2',
+  './vendor/fonts/PlusJakartaSans-latin.woff2'
+];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(CORE_ASSETS))
+      .then(cache => cache.addAll([...CORE_ASSETS, ...VENDOR_ASSETS].map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -134,16 +150,20 @@ async function staleWhileRevalidate(request) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request);
+  // vendor/ é guardado sem o "?v=" na instalação
+  const keyUrl = new URL(request.url);
+  if (keyUrl.pathname.includes('/vendor/')) keyUrl.search = '';
+  const key = keyUrl.href;
+  const cached = await cache.match(key);
   if (cached) return cached;
 
   try {
     const res = await fetch(request);
     if (res.ok) {
-      cache.put(request, res.clone());
+      cache.put(key, res.clone());
     }
     return res;
   } catch (e) {
-    return new Response('', { status: 200, statusText: 'offline', headers: { 'Content-Type': 'text/plain' } });
+    return Response.error(); // resposta vazia com 200 fazia a página achar que o arquivo carregou
   }
 }

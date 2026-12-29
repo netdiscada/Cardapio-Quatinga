@@ -1,5 +1,5 @@
 {
- "atualizado_em": "2026-12-19",
+ "atualizado_em": "2026-12-29",
  "calendario": [
   {
    "data": "2026-01-01",
@@ -418,6 +418,14 @@
    "obs": ""
   },
   {
+   "data": "2027-01-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Janeiro",
+   "dia_semana": "Quarta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
    "data": "2027-01-07",
    "tipo": "pagamento",
    "titulo": "Pagamento — Janeiro (2027)",
@@ -428,9 +436,209 @@
   {
    "data": "2027-01-20",
    "tipo": "adiantamento",
+   "titulo": "Adiantamento — Janeiro",
+   "dia_semana": "Quarta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-01-20",
+   "tipo": "adiantamento",
    "titulo": "Adiantamento — Janeiro (2027)",
    "dia_semana": "Quarta",
    "lei": "Decreto 24.015/2025 — Escala de Pagamento 2026.",
+   "obs": ""
+  },
+  {
+   "data": "2027-02-05",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Fevereiro",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-02-19",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Fevereiro",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-03-05",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Março",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-03-19",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Março",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-04-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Abril",
+   "dia_semana": "Terça",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-04-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Abril",
+   "dia_semana": "Terça",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-05-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Maio",
+   "dia_semana": "Quinta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-05-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Maio",
+   "dia_semana": "Quinta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-06-04",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Junho",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-06-18",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Junho",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-07-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Julho",
+   "dia_semana": "Terça",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-07-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Julho",
+   "dia_semana": "Terça",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-08-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Agosto",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-08-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Agosto",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-09-03",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Setembro",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-09-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Setembro",
+   "dia_semana": "Segunda",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-10-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Outubro",
+   "dia_semana": "Quarta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-10-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Outubro",
+   "dia_semana": "Quarta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-11-05",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Novembro",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-11-16",
+   "tipo": "decimo_terceiro",
+   "titulo": "1ª Parcela do 13º",
+   "dia_semana": "Terça",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-11-19",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Novembro",
+   "dia_semana": "Sexta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-12-06",
+   "tipo": "pagamento",
+   "titulo": "Pagamento — Dezembro",
+   "dia_semana": "Segunda",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-12-15",
+   "tipo": "decimo_terceiro",
+   "titulo": "2ª Parcela do 13º",
+   "dia_semana": "Quarta",
+   "lei": "Escala de pagamento — exercício 2027.",
+   "obs": ""
+  },
+  {
+   "data": "2027-12-20",
+   "tipo": "adiantamento",
+   "titulo": "Adiantamento — Dezembro",
+   "dia_semana": "Segunda",
+   "lei": "Escala de pagamento — exercício 2027.",
    "obs": ""
   }
  ],

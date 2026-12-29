@@ -196,27 +196,13 @@
     return `${pad2(first.getDate())}/${pad2(first.getMonth() + 1)} a ${pad2(last.getDate())}/${pad2(last.getMonth() + 1)}`;
   }
 
-  // ===== Feriados (legado - checkboxes) =====
-  function renderHolidayCheckboxes() {
-    const st = S();
-    const container = document.getElementById('holiday-selector');
-    if (!container) return;
-    container.innerHTML = '';
-    const savedNextHolidays = st.currentMenuData.nextHolidays || [];
-    weekDays.forEach(day => {
-      const dayId = getDayId(day);
-      const isChecked = savedNextHolidays.includes(dayId) ? 'checked' : '';
-      container.innerHTML += `<label class="flex items-center space-x-2 cursor-pointer select-none bg-white dark:bg-slate-800 p-2 rounded shadow-sm border border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 transition"><input type="checkbox" value="${dayId}" class="holiday-checkbox w-5 h-5 text-orange-500 rounded focus:ring-orange-500" ${isChecked}><span class="text-gray-700 dark:text-slate-300 font-bold">${day}</span></label>`;
-    });
-  }
-
   // ===== Troca de views (user / admin) =====
   async function showUserView() {
     const st = S();
     if (st.adminUnsubscribe) { st.adminUnsubscribe(); st.adminUnsubscribe = null; }
     st.allOrders = [];
     const containerOrders = document.getElementById('ordersTableContainer');
-    if (containerOrders) containerOrders.innerHTML = '<p class="text-gray-500 font-medium">A carregar pedidos...</p>';
+    if (containerOrders) containerOrders.innerHTML = '<p class="text-gray-500 font-medium">Carregando pedidos...</p>';
     document.getElementById('admin-view').classList.add('hidden');
     document.getElementById('admin-login-modal').classList.add('hidden');
     document.getElementById('user-view').classList.remove('hidden');
@@ -263,17 +249,14 @@
     st.adminViewingNextWeek = isNextWeek;
     const curBtn = document.getElementById('admin-view-current');
     const nextBtn = document.getElementById('admin-view-next');
-    if (isNextWeek) {
-      nextBtn.classList.add('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-orange-600', 'dark:text-orange-400');
-      nextBtn.classList.remove('text-gray-600', 'dark:text-slate-400', 'hover:bg-gray-200', 'dark:hover:bg-slate-700');
-      curBtn.classList.remove('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-orange-600', 'dark:text-orange-400');
-      curBtn.classList.add('text-gray-600', 'dark:text-slate-400', 'hover:bg-gray-200', 'dark:hover:bg-slate-700');
-    } else {
-      curBtn.classList.add('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-orange-600', 'dark:text-orange-400');
-      curBtn.classList.remove('text-gray-600', 'dark:text-slate-400', 'hover:bg-gray-200', 'dark:hover:bg-slate-700');
-      nextBtn.classList.remove('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-orange-600', 'dark:text-orange-400');
-      nextBtn.classList.add('text-gray-600', 'dark:text-slate-400', 'hover:bg-gray-200', 'dark:hover:bg-slate-700');
-    }
+    // As classes são as mesmas do index.html (antes sobravam as cores das duas abas ao trocar)
+    const ON = ['bg-white', 'dark:bg-zinc-800', 'shadow-sm', 'font-bold', 'text-blue-600', 'dark:text-blue-400'];
+    const OFF = ['font-semibold', 'text-gray-600', 'dark:text-gray-400', 'hover:bg-gray-200', 'dark:hover:bg-zinc-800'];
+    [[curBtn, !isNextWeek], [nextBtn, isNextWeek]].forEach(([btn, on]) => {
+      btn.classList.remove(...(on ? OFF : ON));
+      btn.classList.add(...(on ? ON : OFF));
+      btn.setAttribute('aria-pressed', String(on));
+    });
     global.loadAdminData();
     // Garante que o calendário de feriados seja (re)criado e os feriados preselecionados
     // sempre que a aba Próxima Semana for ativada
@@ -294,9 +277,9 @@
   function renderOrdersTable(orders) {
     const st = S();
     const container = document.getElementById('ordersTableContainer');
-    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const searchTerm = global.foldText(document.getElementById('searchInput').value);
     const holidays = (st.adminViewingNextWeek ? st.currentMenuData.nextHolidays : st.currentMenuData.holidays) || [];
-    const filteredOrders = orders.filter(doc => doc.data().employeeName.toLowerCase().includes(searchTerm));
+    const filteredOrders = orders.filter(doc => global.foldText(doc.data().employeeName + ' ' + doc.data().employeeRGF).includes(searchTerm));
 
     // Resumo por dia (o que a cozinha precisa saber): quantos de cada opção
     const summary = weekDays.map((day, i) => {
@@ -345,15 +328,19 @@
   // ===== Status de pedidos (ja pediram / nao pediram) =====
   async function renderOrderStatus(orders) {
     const container = document.getElementById('order-status-container');
-    container.innerHTML = '<p class="text-gray-500 font-medium">A processar...</p>';
+    container.innerHTML = '<p class="text-gray-500 font-medium">Carregando...</p>';
+    // Trocou de semana enquanto a lista carregava: a resposta atrasada não pode sobrescrever a nova
+    const nextWeek = !!S().adminViewingNextWeek;
+    const turn = renderOrderStatus.turn = (renderOrderStatus.turn || 0) + 1;
     try {
       const employeeSnapshot = await fb.getDocs(fb.query(global.getFuncionariosCollectionRef(), fb.orderBy("nome")));
+      if (turn !== renderOrderStatus.turn) return;
       const allEmployees = employeeSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       const orderedRGFs = new Set(orders.map(orderDoc => orderDoc.data().employeeRGF));
       const haveOrdered = allEmployees.filter(emp => orderedRGFs.has(emp.id));
       const haveNotOrdered = allEmployees.filter(emp => !orderedRGFs.has(emp.id) && !emp.emFerias);
       const onVacation = allEmployees.filter(emp => !orderedRGFs.has(emp.id) && emp.emFerias);
-      global.__adminStats = { done: haveOrdered.length, total: haveOrdered.length + haveNotOrdered.length, pending: haveNotOrdered.map(e => String(e.nome || '').split(/\s+/)[0]) };
+      global.__adminStats = { nextWeek, done: haveOrdered.length, total: haveOrdered.length + haveNotOrdered.length, pending: haveNotOrdered.map(e => String(e.nome || '').split(/\s+/)[0]) };
       if (global.renderAdminHome) global.renderAdminHome();
       const chips = (list, cls) => list.map(e => `<span class="name-chip ${cls}">${esc(e.nome)}</span>`).join('');
       let html = `<div class="status-pills">
@@ -361,7 +348,7 @@
           <div class="status-pill ${haveNotOrdered.length ? 'warn' : 'ok'}"><b>${haveNotOrdered.length}</b><span>faltam</span></div>
         </div>
         ${haveNotOrdered.length ? `<p class="status-label">Ainda não pediram</p><div class="name-chips">${chips(haveNotOrdered, 'warn')}</div>` : '<p class="status-label">Todos os funcionários fizeram o pedido.</p>'}
-        ${haveOrdered.length ? `<details class="status-more"><summary>Ver quem já pediram (${haveOrdered.length})</summary><div class="name-chips">${chips(haveOrdered, 'ok')}</div></details>` : ''}
+        ${haveOrdered.length ? `<details class="status-more"><summary>Ver quem já pediu (${haveOrdered.length})</summary><div class="name-chips">${chips(haveOrdered, 'ok')}</div></details>` : ''}
         ${onVacation.length ? `<p class="status-label">De férias (${onVacation.length})</p><div class="name-chips">${chips(onVacation, 'away')}</div>` : ''}`;
       container.innerHTML = html;
     } catch (error) { container.innerHTML = '<p class="text-red-500 font-bold">Falha ao carregar status.</p>'; }
@@ -481,7 +468,6 @@
   global.updateWizardProgress = updateWizardProgress;
   global.findPendingDay = findPendingDay;
   global.getWeekRangeText = getWeekRangeText;
-  global.renderHolidayCheckboxes = renderHolidayCheckboxes;
   global.showUserView = showUserView;
   global.showAdminView = showAdminView;
   global.setAdminTab = setAdminTab;
